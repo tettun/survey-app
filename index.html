@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>GeoSnap Survey - 簡易測量アプリ</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #d97706;
+      --primary-dark: #b45309;
+      --accent: #0284c7;
+      --success: #059669;
+      --danger: #dc2626;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+    header {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-sm {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sm:active { background: #e2e8f0; }
+    .btn-sm.primary {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+    .btn-sm.active-toggle {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+    }
+    .tab-pane.active { display: flex; }
+
+    /* カメラプレビュー枠 */
+    .camera-box {
+      position: relative;
+      width: 100%;
+      height: 40vh;
+      min-height: 220px;
+      max-height: 360px;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+    #videoPreview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      z-index: 1;
+    }
+    .camera-status-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 5;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .dot.live { background: #10b981; }
+
+    .reticle-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .reticle-circle {
+      width: 124px;
+      height: 124px;
+      border: 2px dashed rgba(251, 191, 36, 0.95);
+      border-radius: 50%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+    }
+    .reticle-circle::before {
+      content: "";
+      position: absolute;
+      width: 100%;
+      height: 2px;
+      background: rgba(251, 191, 36, 0.9);
+    }
+    .reticle-circle::after {
+      content: "";
+      position: absolute;
+      width: 2px;
+      height: 100%;
+      background: rgba(251, 191, 36, 0.9);
+    }
+    .reticle-center {
+      width: 14px;
+      height: 14px;
+      border: 2.5px solid #ef4444;
+      background: rgba(239, 68, 68, 0.25);
+      border-radius: 50%;
+      z-index: 2;
+    }
+    .reticle-label {
+      position: absolute;
+      bottom: -23px;
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .native-cam-btn {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      z-index: 8;
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      cursor: pointer;
+    }
+    .flash-effect {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.16s ease-out;
+    }
+    .flash-effect.active {
+      opacity: 0.85;
+      transition: none;
+    }
+
+    /* 測位・標高カード */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill-gps {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .pill-gps.manual {
+      background: #e0f2fe;
+      color: #075985;
+    }
+    .pill-gps.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .pill-point {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .time-text {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .metric-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .metric-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .metric-val {
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+    .dem-box {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dem-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .dem-badge {
+      font-size: 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .dem-value {
+      font-size: 20px;
+      font-weight: 900;
+      color: #b45309;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* タグ・メモ */
+    .tag-row {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .tag-chip {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .tag-chip:active {
+      background: #fef3c7;
+      border-color: var(--primary);
+    }
+    .memo-row {
+      display: flex;
+      gap: 6px;
+    }
+    .memo-input {
+      flex: 1;
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    /* 下部ドック */
+    .bottom-dock {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+      z-index: 30;
+    }
+    .shutter-bar {
+      padding: 8px 10px 6px;
+      display: flex;
+      gap: 8px;
+    }
+    .btn-shutter {
+      flex: 1;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 0 3px 8px rgba(217, 119, 6, 0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-shutter:active {
+      transform: scale(0.98);
+      background: var(--primary-dark);
+    }
+    .btn-map-pick {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+      border-radius: 10px;
+      padding: 0 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid #e2e8f0;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      padding: 7px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      color: var(--primary-dark);
+      background: #fffbeb;
+    }
+
+    /* 一覧・出力タブ */
+    .export-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-export {
+      padding: 11px 8px;
+      border-radius: 8px;
+      border: none;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #ffffff;
+    }
+    .btn-csv { background: #059669; }
+    .btn-zip { background: #0284c7; }
+    .list-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .point-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .point-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .point-thumb {
+      width: 72px;
+      height: 72px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .point-info {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .point-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+    .point-id {
+      font-weight: 900;
+      color: var(--primary-dark);
+      font-size: 13px;
+    }
+    .btn-del {
+      font-size: 11px;
+      color: var(--danger);
+      background: #fee2e2;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 地図タブ */
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    #mapContainer {
+      flex: 1;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      min-height: 300px;
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 540px;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #pickerMap {
+      width: 100%;
+      height: 320px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <span class="brand-title">GeoSnap Survey</span>
+        <span class="badge">GitHub版</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-sm active-toggle" id="btnToggleStamp">黒板焼込: ON</button>
+        <button type="button" class="btn-sm primary" id="btnRetryGps">◎ GPS再測位</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- タブ1: 観測カメラ -->
+      <section class="tab-pane active" id="pane-camera">
+        <div class="camera-box">
+          <video id="videoPreview" autoplay playsinline muted></video>
+          <div class="camera-status-pill">
+            <span class="dot" id="camDot"></span>
+            <span id="camStatusText">背面カメラ起動中...</span>
+          </div>
+          <div class="reticle-overlay">
+            <div class="reticle-circle">
+              <div class="reticle-center"></div>
+              <div class="reticle-label">足元ターゲット中心</div>
+            </div>
+          </div>
+          <label for="fileCamInput" class="native-cam-btn">📷 標準カメラ</label>
+          <input type="file" id="fileCamInput" accept="image/*" capture="environment" style="display:none;" />
+          <div class="flash-effect" id="flashOverlay"></div>
+        </div>
+
+        <div class="card">
+          <div class="status-row">
+            <span class="pill-gps" id="gpsModePill">GPS測位待機中...</span>
+            <span class="pill-point" id="nextPointLabel">次点: P-001</span>
+            <span class="time-text" id="gpsTimeLabel">更新: --:--:--</span>
+          </div>
+          <div class="grid-2">
+            <div class="metric-box">
+              <div class="metric-label">緯度 / 経度 (WGS84)</div>
+              <div class="metric-val" id="latLngDisplay">---.-------°<br>---.-------°</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">水平精度 / GPS楕円体高</div>
+              <div class="metric-val" id="accAltDisplay">精度: --.- m<br>生標高: --.- m</div>
+            </div>
+          </div>
+          <div class="dem-box">
+            <div>
+              <div class="dem-title">
+                地盤標高 (オープンデータ補正)
+                <span class="dem-badge" id="demSourceBadge">待機中</span>
+              </div>
+              <div class="dem-value" id="demElevDisplay">---.-- m</div>
+            </div>
+            <button type="button" class="btn-sm" id="btnRetryDem">標高再取得</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="tag-row">
+            <button type="button" class="tag-chip" data-tag="境界杭">境界杭</button>
+            <button type="button" class="tag-chip" data-tag="マンホール">マンホール</button>
+            <button type="button" class="tag-chip" data-tag="側溝・縁石">側溝・縁石</button>
+            <button type="button" class="tag-chip" data-tag="基準点・鋲">基準点・鋲</button>
+            <button type="button" class="tag-chip" data-tag="地盤変化点">地盤変化点</button>
+          </div>
+          <div class="memo-row">
+            <input type="text" id="memoInput" class="memo-input" placeholder="測点メモ・備考を入力（任意）" />
+            <button type="button" class="btn-sm" id="btnClearMemo">クリア</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ2: 測点一覧・CSV -->
+      <section class="tab-pane" id="pane-list">
+        <div class="export-bar">
+          <button type="button" class="btn-export btn-csv" id="btnExportCsv">📄 CSV出力 (Excel対応)</button>
+          <button type="button" class="btn-export btn-zip" id="btnExportZip">🗂️ 写真一括ZIP出力</button>
+        </div>
+        <div class="list-toolbar">
+          <span id="listSummaryText">記録済み: 0 地点</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm primary" id="btnFillMissingDem">🔄 未取得標高を一括補完</button>
+            <button type="button" class="btn-sm" id="btnClearAll" style="color:var(--danger);">全削除</button>
+          </div>
+        </div>
+        <div class="point-list" id="pointListContainer"></div>
+      </section>
+
+      <!-- タブ3: 地図確認 -->
+      <section class="tab-pane" id="pane-map">
+        <div class="map-header">
+          <span id="mapSummaryText">記録地点: 0 件</span>
+          <button type="button" class="btn-sm" id="btnToggleMapLayer">地図切替: 標準地図</button>
+        </div>
+        <div id="mapContainer"></div>
+      </section>
+    </main>
+
+    <!-- 下部固定シャッター＆タブバー -->
+    <div class="bottom-dock">
+      <div class="shutter-bar" id="shutterBar">
+        <button type="button" class="btn-shutter" id="btnCapture">📸 足元を撮影して記録</button>
+        <button type="button" class="btn-map-pick" id="btnOpenMapPicker">🗺️ 地図微調整</button>
+      </div>
+      <nav class="nav-tabs">
+        <button type="button" class="nav-btn active" data-tab="camera"><span>📷</span><span>観測カメラ</span></button>
+        <button type="button" class="nav-btn" data-tab="list"><span>📋</span><span id="navListLabel">測点一覧 (0)</span></button>
+        <button type="button" class="nav-btn" data-tab="map"><span>🗺️</span><span>地図確認</span></button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- 地図微調整モーダル -->
+  <div class="modal-backdrop" id="mapPickerModal">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:14px;">地図をタップして座標を微調整</strong>
+        <button type="button" class="btn-sm" id="btnClosePicker">閉じる</button>
+      </div>
+      <div style="font-size:11px; color:var(--muted);">
+        樹林下や建物際でGPSがずれた場合、足元の位置をタップすると国土地理院の標高データを再取得します。
+      </div>
+      <div id="pickerMap"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span id="pickerCoordText" style="font-size:11px; font-weight:700;">地図上をタップしてください</span>
+        <button type="button" class="btn-sm primary" id="btnConfirmPicker">この位置を確定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DB_NAME = 'GeoSnapSurveyDB_v1';
+    const STORE_NAME = 'points';
+
+    const state = {
+      records: [],
+      objectUrls: new Map(),
+      burnStamp: true,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      rawAlt: null,
+      demElev: null,
+      demSource: '未取得',
+      locMode: 'none',
+      lastGpsTime: null,
+      watchId: null,
+      stream: null,
+      lastDemKey: '',
+      map: null,
+      mapTileLayer: null,
+      mapLayerType: 'std', // 'std' | 'seamlessphoto'
+      mapLayerGroup: null,
+      pickerMap: null,
+      pickerMarker: null,
+      pickedLatLng: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // --- IndexedDB 大容量保存管理 ---
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAll() {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(record) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbDelete(id) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbClear() {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // --- リアルタイム背面カメラ起動 ---
+    async function initCamera() {
+      const video = document.getElementById('videoPreview');
+      const dot = document.getElementById('camDot');
+      const statusText = document.getElementById('camStatusText');
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('getUserMedia非対応');
+        }
+        if (state.stream) {
+          state.stream.getTracks().forEach(t => t.stop());
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1600 },
+            height: { ideal: 1200 }
+          },
+          audio: false
+        });
+        state.stream = stream;
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          video.play().catch(() => {});
+          dot.className = 'dot live';
+          statusText.textContent = `ライブ映像 (${video.videoWidth}×${video.videoHeight})`;
+        };
+      } catch (err) {
+        dot.className = 'dot';
+        statusText.textContent = 'カメラ権限を確認してください（右下「標準カメラ」可）';
+      }
+    }
+
+    // --- 高精度GPS測位（キャッシュ無効） ---
+    function startGpsWatch() {
+      const pill = document.getElementById('gpsModePill');
+      if (!navigator.geolocation) {
+        pill.className = 'pill-gps error';
+        pill.textContent = 'GPS非対応';
+        return;
+      }
+      if (state.watchId !== null) {
+        navigator.geolocation.clearWatch(state.watchId);
+      }
+      pill.className = 'pill-gps';
+      pill.textContent = '実測GPS 測位中...';
+
+      state.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const c = pos.coords;
+          state.lat = c.latitude;
+          state.lng = c.longitude;
+          state.accuracy = c.accuracy;
+          state.rawAlt = c.altitude;
+          state.locMode = 'gps';
+          state.lastGpsTime = new Date();
+          updateLocationUI();
+          fetchOpenDataElevation(state.lat, state.lng);
+        },
+        (err) => {
+          if (state.locMode !== 'manual') {
+            pill.className = 'pill-gps error';
+            pill.textContent = '位置情報の許可を確認してください';
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 15000
+        }
+      );
+    }
+
+    function updateLocationUI() {
+      const pill = document.getElementById('gpsModePill');
+      if (state.locMode === 'gps') {
+        pill.className = 'pill-gps';
+        pill.textContent = '実測GPS (キャッシュなし)';
+      } else if (state.locMode === 'manual') {
+        pill.className = 'pill-gps manual';
+        pill.textContent = '地図微調整座標';
+      }
+      if (state.lastGpsTime) {
+        document.getElementById('gpsTimeLabel').textContent = '更新: ' + state.lastGpsTime.toTimeString().slice(0, 8);
+      }
+      if (state.lat !== null && state.lng !== null) {
+        document.getElementById('latLngDisplay').innerHTML = `${state.lat.toFixed(7)}°<br>${state.lng.toFixed(7)}°`;
+      }
+      const accStr = state.accuracy !== null ? `±${state.accuracy.toFixed(1)} m` : '手動指定';
+      const altStr = state.rawAlt !== null ? `${state.rawAlt.toFixed(2)} m` : '--.- m';
+      document.getElementById('accAltDisplay').innerHTML = `精度: ${accStr}<br>生標高: ${altStr}`;
+    }
+
+    // --- オープンデータ標高（DEM）補正 ---
+    async function queryElevationApi(lat, lng) {
+      // 1) 国土地理院 標高API
+      try {
+        const res = await fetch(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lng}&lat=${lat}&outtype=JSON`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.elevation !== undefined && data.elevation !== '-----') {
+            return {
+              elev: parseFloat(data.elevation),
+              source: `国土地理院(${data.hsrc || 'DEM'})`
+            };
+          }
+        }
+      } catch (e) {}
+
+      // 2) Open-Meteo Elevation API（フォールバック）
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lng}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.elevation) && data.elevation.length > 0) {
+            return {
+              elev: parseFloat(data.elevation[0]),
+              source: 'Open-Meteo DEM'
+            };
+          }
+        }
+      } catch (e) {}
+
+      return null;
+    }
+
+    async function fetchOpenDataElevation(lat, lng, force = false) {
+      const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+      if (!force && state.lastDemKey === key && state.demElev !== null) return;
+      state.lastDemKey = key;
+
+      const badge = document.getElementById('demSourceBadge');
+      const disp = document.getElementById('demElevDisplay');
+      badge.textContent = '取得中...';
+
+      const result = await queryElevationApi(lat, lng);
+      if (result) {
+        state.demElev = result.elev;
+        state.demSource = result.source;
+        badge.textContent = result.source;
+        disp.textContent = `${result.elev.toFixed(2)} m`;
+      } else {
+        badge.textContent = '取得失敗（圏外等）';
+        disp.textContent = state.rawAlt !== null ? `${state.rawAlt.toFixed(2)} m (GPS)` : '---.-- m';
+      }
+    }
+
+    // --- 重複しない測点番号生成 ---
+    function getNextPointId() {
+      let maxNum = 0;
+      state.records.forEach(r => {
+        const m = String(r.id).match(/^P-(\d+)$/);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return 'P-' + String(maxNum + 1).padStart(3, '0');
+    }
+
+    // --- 撮影＆記録（毎回新規Canvas生成＋Blob化） ---
+    function triggerFlash() {
+      const flash = document.getElementById('flashOverlay');
+      flash.classList.add('active');
+      requestAnimationFrame(() => {
+        setTimeout(() => flash.classList.remove('active'), 40);
+      });
+    }
+
+    function captureFromLiveVideo() {
+      const video = document.getElementById('videoPreview');
+      if (!video || !video.srcObject || video.videoWidth === 0) {
+        const input = document.getElementById('fileCamInput');
+        input.value = '';
+        input.click();
+        return;
+      }
+
+      triggerFlash();
+      const canvas = document.createElement('canvas');
+      const maxSide = 1280;
+      const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (state.burnStamp) {
+        burnSurveyStamp(ctx, canvas.width, canvas.height);
+      }
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          showToast('画像の生成に失敗しました');
+          return;
+        }
+        saveRecordWithBlob(blob);
+      }, 'image/jpeg', 0.84);
+    }
+
+    function handleNativeFileInput(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxSide = 1280;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (state.burnStamp) {
+          burnSurveyStamp(ctx, canvas.width, canvas.height);
+        }
+
+        canvas.toBlob((blob) => {
+          URL.revokeObjectURL(objUrl);
+          e.target.value = '';
+          if (blob) saveRecordWithBlob(blob);
+        }, 'image/jpeg', 0.84);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        e.target.value = '';
+        showToast('写真の読み込みに失敗しました');
+      };
+      img.src = objUrl;
+    }
+
+    function burnSurveyStamp(ctx, w, h) {
+      const pointNo = getNextPointId();
+      const nowStr = new Date().toLocaleString('ja-JP');
+      const latStr = state.lat !== null ? state.lat.toFixed(7) : '未測位';
+      const lngStr = state.lng !== null ? state.lng.toFixed(7) : '未測位';
+      const elevStr = state.demElev !== null
+        ? `${state.demElev.toFixed(2)}m (${state.demSource})`
+        : (state.rawAlt !== null ? `${state.rawAlt.toFixed(2)}m (GPS)` : '未取得');
+      const memo = document.getElementById('memoInput').value.trim();
+
+      const lines = [
+        `測点: ${pointNo} ${memo ? '[' + memo + ']' : ''}`,
+        `日時: ${nowStr}`,
+        `座標: ${latStr}, ${lngStr}`,
+        `標高: ${elevStr}`
+      ];
+
+      const fontSize = Math.max(14, Math.round(w * 0.022));
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      const lineH = Math.round(fontSize * 1.38);
+      const pad = Math.round(fontSize * 0.7);
+      const boxW = Math.min(w - pad * 2, Math.round(w * 0.65));
+      const boxH = lineH * lines.length + pad * 1.5;
+      const x = pad;
+      const y = h - boxH - pad;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(x, y, boxW, boxH);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, boxW, boxH);
+
+      ctx.fillStyle = '#ffffff';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, x + pad, y + pad + fontSize + idx * lineH, boxW - pad * 2);
+      });
+    }
+
+    async function saveRecordWithBlob(photoBlob) {
+      const id = getNextPointId();
+      const memo = document.getElementById('memoInput').value.trim();
+      const record = {
+        id,
+        order: Date.now(),
+        localTime: new Date().toLocaleString('ja-JP'),
+        lat: state.lat,
+        lng: state.lng,
+        accuracy: state.accuracy,
+        rawAlt: state.rawAlt,
+        demElev: state.demElev,
+        demSource: state.demSource,
+        locMode: state.locMode,
+        memo,
+        photoFile: `${id}.jpg`,
+        photoBlob
+      };
+
+      await dbPut(record);
+      state.records.push(record);
+      renderRecordsList();
+      document.getElementById('nextPointLabel').textContent = `次点: ${getNextPointId()}`;
+      showToast(`✅ ${id} を記録しました（計 ${state.records.length} 点）`);
+    }
+
+    // --- 一覧描画・操作 ---
+    function getThumbUrl(record) {
+      if (state.objectUrls.has(record.id)) {
+        return state.objectUrls.get(record.id);
+      }
+      if (record.photoBlob) {
+        const url = URL.createObjectURL(record.photoBlob);
+        state.objectUrls.set(record.id, url);
+        return url;
+      }
+      return '';
+    }
+
+    function renderRecordsList() {
+      const container = document.getElementById('pointListContainer');
+      const count = state.records.length;
+      document.getElementById('navListLabel').textContent = `測点一覧 (${count})`;
+      document.getElementById('listSummaryText').textContent = `記録済み: ${count} 地点`;
+      document.getElementById('nextPointLabel').textContent = `次点: ${getNextPointId()}`;
+
+      if (count === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:32px 12px; color:var(--muted); font-size:13px;">まだ観測点が記録されていません。<br>「観測カメラ」タブから足元を撮影してください。</div>`;
+        return;
+      }
+
+      container.innerHTML = state.records.map((r) => {
+        const thumbUrl = getThumbUrl(r);
+        const latStr = r.lat !== null ? r.lat.toFixed(7) : '未測位';
+        const lngStr = r.lng !== null ? r.lng.toFixed(7) : '未測位';
+        const elevStr = r.demElev !== null ? `${r.demElev.toFixed(2)} m (${r.demSource})` : '未取得';
+        return `
+          <div class="point-item">
+            <img src="${thumbUrl}" class="point-thumb" alt="${r.id}" />
+            <div class="point-info">
+              <div class="point-head">
+                <span class="point-id">${r.id} ${r.memo ? '・' + escapeHtml(r.memo) : ''}</span>
+                <button type="button" class="btn-del" data-del-id="${r.id}">削除</button>
+              </div>
+              <div>緯度: ${latStr} / 経度: ${lngStr}</div>
+              <div>補正標高: <strong>${elevStr}</strong></div>
+              <div style="color:var(--muted); font-size:11px;">${r.localTime}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // 電波圏外等で未取得だった測点の標高を一括再取得
+    async function fillMissingElevations() {
+      const targets = state.records.filter(r => r.lat !== null && r.lng !== null && r.demElev === null);
+      if (targets.length === 0) {
+        showToast('未取得の標高データはありません');
+        return;
+      }
+      showToast(`${targets.length} 地点の標高を取得中...`);
+      let updated = 0;
+      for (const r of targets) {
+        const res = await queryElevationApi(r.lat, r.lng);
+        if (res) {
+          r.demElev = res.elev;
+          r.demSource = res.source;
+          await dbPut(r);
+          updated++;
+        }
+      }
+      renderRecordsList();
+      showToast(`${updated} / ${targets.length} 地点の標高を補完しました`);
+    }
+
+    // --- CSV & ZIP 出力 ---
+    function exportCsv() {
+      if (state.records.length === 0) {
+        showToast('出力するデータがありません');
+        return;
+      }
+      const header = [
+        '測点ID', '撮影日時', '緯度(WGS84)', '経度(WGS84)',
+        '補正標高(m)', '標高データソース', 'GPS楕円体高(m)',
+        '水平精度(m)', '測位方式', '備考', '写真ファイル名'
+      ];
+      const rows = state.records.map(r => [
+        r.id,
+        r.localTime,
+        r.lat !== null ? r.lat.toFixed(7) : '',
+        r.lng !== null ? r.lng.toFixed(7) : '',
+        r.demElev !== null ? r.demElev.toFixed(2) : '',
+        r.demSource || '',
+        r.rawAlt !== null ? r.rawAlt.toFixed(2) : '',
+        r.accuracy !== null ? r.accuracy.toFixed(1) : '',
+        r.locMode === 'manual' ? '地図微調整' : 'GPS',
+        `"${(r.memo || '').replace(/"/g, '""')}"`,
+        r.photoFile
+      ].join(','));
+
+      const csvContent = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `survey_points_${dateTag}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSVファイルを出力しました');
+    }
+
+    async function exportZip() {
+      if (state.records.length === 0) {
+        showToast('出力する写真がありません');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('ZIPライブラリが読み込まれていません');
+        return;
+      }
+      showToast('写真ZIPを作成中...');
+      const zip = new JSZip();
+      state.records.forEach(r => {
+        if (r.photoBlob) {
+          zip.file(r.photoFile, r.photoBlob);
+        }
+      });
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.href = url;
+      a.download = `survey_photos_${dateTag}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('写真ZIPを出力しました');
+    }
+
+    // --- 地図表示＆微調整ピッカー ---
+    function getGsiTileUrl(type) {
+      return type === 'seamlessphoto'
+        ? 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'
+        : 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png';
+    }
+
+    function initOrRefreshMap() {
+      if (typeof L === 'undefined') {
+        showToast('地図ライブラリを読み込めませんでした');
+        return;
+      }
+      if (!state.map) {
+        const initLat = state.lat || 34.8058;
+        const initLng = state.lng || 135.4792;
+        state.map = L.map('mapContainer').setView([initLat, initLng], 17);
+        state.mapTileLayer = L.tileLayer(getGsiTileUrl(state.mapLayerType), {
+          attribution: '国土地理院',
+          maxZoom: 18
+        }).addTo(state.map);
+        state.mapLayerGroup = L.layerGroup().addTo(state.map);
+      }
+      setTimeout(() => {
+        state.map.invalidateSize();
+        state.mapLayerGroup.clearLayers();
+        const coords = [];
+        let totalDist = 0;
+
+        state.records.forEach(r => {
+          if (r.lat !== null && r.lng !== null) {
+            const pt = L.latLng(r.lat, r.lng);
+            if (coords.length > 0) {
+              totalDist += coords[coords.length - 1].distanceTo(pt);
+            }
+            coords.push(pt);
+            const elev = r.demElev !== null ? `${r.demElev.toFixed(2)}m` : '未取得';
+            L.marker(pt)
+              .bindPopup(`<strong>${r.id}</strong> ${escapeHtml(r.memo || '')}<br>標高: ${elev}`)
+              .addTo(state.mapLayerGroup);
+          }
+        });
+
+        if (coords.length > 1) {
+          L.polyline(coords, { color: '#d97706', weight: 3.5 }).addTo(state.mapLayerGroup);
+        }
+        if (coords.length > 0) {
+          state.map.fitBounds(L.latLngBounds(coords), { padding: [30, 30], maxZoom: 18 });
+        }
+        document.getElementById('mapSummaryText').textContent =
+          `表示: ${coords.length} 地点 / 測線延長: ${totalDist.toFixed(1)} m`;
+      }, 150);
+    }
+
+    function openMapPicker() {
+      document.getElementById('mapPickerModal').classList.add('open');
+      if (typeof L === 'undefined') return;
+      setTimeout(() => {
+        const baseLat = state.lat || 34.8058;
+        const baseLng = state.lng || 135.4792;
+        if (!state.pickerMap) {
+          state.pickerMap = L.map('pickerMap').setView([baseLat, baseLng], 17);
+          L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+            attribution: '国土地理院',
+            maxZoom: 18
+          }).addTo(state.pickerMap);
+          state.pickerMap.on('click', (e) => {
+            state.pickedLatLng = e.latlng;
+            if (!state.pickerMarker) {
+              state.pickerMarker = L.marker(e.latlng).addTo(state.pickerMap);
+            } else {
+              state.pickerMarker.setLatLng(e.latlng);
+            }
+            document.getElementById('pickerCoordText').textContent =
+              `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+          });
+        } else {
+          state.pickerMap.invalidateSize();
+          state.pickerMap.setView([baseLat, baseLng], 17);
+        }
+      }, 120);
+    }
+
+    // --- 起動処理 ---
+    (async function boot() {
+      try {
+        const saved = await dbGetAll();
+        saved.sort((a, b) => (a.order || 0) - (b.order || 0));
+        state.records = saved;
+      } catch (e) {
+        state.records = [];
+      }
+      renderRecordsList();
+
+      document.addEventListener('click', async (e) => {
+        const navBtn = e.target.closest('.nav-btn');
+        if (navBtn) {
+          const target = navBtn.dataset.tab;
+          document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+          navBtn.classList.add('active');
+          document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+          document.getElementById(`pane-${target}`).classList.add('active');
+          document.getElementById('shutterBar').style.display = target === 'camera' ? 'flex' : 'none';
+          if (target === 'map') initOrRefreshMap();
+          return;
+        }
+
+        const tagChip = e.target.closest('.tag-chip');
+        if (tagChip) {
+          document.getElementById('memoInput').value = tagChip.dataset.tag;
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-id]');
+        if (delBtn) {
+          const id = delBtn.dataset.delId;
+          if (!confirm(`${id} を削除しますか？`)) return;
+          await dbDelete(id);
+          if (state.objectUrls.has(id)) {
+            URL.revokeObjectURL(state.objectUrls.get(id));
+            state.objectUrls.delete(id);
+          }
+          state.records = state.records.filter(r => r.id !== id);
+          renderRecordsList();
+          showToast(`${id} を削除しました`);
+          return;
+        }
+
+        if (e.target.closest('#btnCapture')) {
+          captureFromLiveVideo();
+        } else if (e.target.closest('#btnToggleStamp')) {
+          state.burnStamp = !state.burnStamp;
+          const btn = document.getElementById('btnToggleStamp');
+          btn.textContent = `黒板焼込: ${state.burnStamp ? 'ON' : 'OFF'}`;
+          btn.classList.toggle('active-toggle', state.burnStamp);
+        } else if (e.target.closest('#btnRetryGps')) {
+          state.locMode = 'none';
+          startGpsWatch();
+          showToast('GPS再測位を開始しました');
+        } else if (e.target.closest('#btnRetryDem')) {
+          if (state.lat !== null && state.lng !== null) {
+            fetchOpenDataElevation(state.lat, state.lng, true);
+            showToast('標高データを再取得しています');
+          } else {
+            showToast('先にGPSまたは地図微調整で座標を取得してください');
+          }
+        } else if (e.target.closest('#btnClearMemo')) {
+          document.getElementById('memoInput').value = '';
+        } else if (e.target.closest('#btnExportCsv')) {
+          exportCsv();
+        } else if (e.target.closest('#btnExportZip')) {
+          exportZip();
+        } else if (e.target.closest('#btnFillMissingDem')) {
+          await fillMissingElevations();
+        } else if (e.target.closest('#btnClearAll')) {
+          if (state.records.length === 0) return;
+          if (!confirm('保存されているすべての測点データを削除しますか？')) return;
+          await dbClear();
+          state.objectUrls.forEach(u => URL.revokeObjectURL(u));
+          state.objectUrls.clear();
+          state.records = [];
+          renderRecordsList();
+          showToast('全データを削除しました');
+        } else if (e.target.closest('#btnToggleMapLayer')) {
+          if (!state.map || !state.mapTileLayer) return;
+          state.mapLayerType = state.mapLayerType === 'std' ? 'seamlessphoto' : 'std';
+          state.mapTileLayer.setUrl(getGsiTileUrl(state.mapLayerType));
+          document.getElementById('btnToggleMapLayer').textContent =
+            `地図切替: ${state.mapLayerType === 'std' ? '標準地図' : '航空写真'}`;
+        } else if (e.target.closest('#btnOpenMapPicker')) {
+          openMapPicker();
+        } else if (e.target.closest('#btnClosePicker')) {
+          document.getElementById('mapPickerModal').classList.remove('open');
+        } else if (e.target.closest('#btnConfirmPicker')) {
+          if (!state.pickedLatLng) {
+            showToast('地図上をタップして位置を選んでください');
+            return;
+          }
+          state.lat = state.pickedLatLng.lat;
+          state.lng = state.pickedLatLng.lng;
+          state.accuracy = null;
+          state.locMode = 'manual';
+          state.lastGpsTime = new Date();
+          updateLocationUI();
+          fetchOpenDataElevation(state.lat, state.lng, true);
+          document.getElementById('mapPickerModal').classList.remove('open');
+          showToast('微調整した位置と標高をセットしました');
+        }
+      });
+
+      document.getElementById('fileCamInput').addEventListener('change', handleNativeFileInput);
+
+      initCamera();
+      startGpsWatch();
+    })();
+  </script>
+</body>
+</html>
