@@ -65,9 +65,9 @@
     .tab-pane { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
     .tab-pane.active { display: flex; }
 
-    /* カメラ枠・レティクル */
+    /* カメラ枠・リアルタイム水準レティクル */
     .camera-box {
-      position: relative; width: 100%; height: 34vh; min-height: 195px; max-height: 300px;
+      position: relative; width: 100%; height: 36vh; min-height: 210px; max-height: 320px;
       background: #0f172a; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); flex-shrink: 0;
     }
     #videoPreview {
@@ -80,30 +80,60 @@
     }
     .cam-fallback.hidden { display: none; }
     .cam-fallback-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+    /* 水準器（外側10°リング＋内側3°リング＋十字線＋バブル） */
     .reticle {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 68px; height: 68px; border: 1.5px solid rgba(255, 255, 255, 0.75);
+      position: absolute; top: 47%; left: 50%; transform: translate(-50%, -50%);
+      width: 96px; height: 96px; border: 1.5px dashed rgba(255, 255, 255, 0.65);
       border-radius: 50%; z-index: 4; pointer-events: none;
     }
-    .reticle::before, .reticle::after {
-      content: ""; position: absolute; background: rgba(255, 255, 255, 0.75);
+    .reticle-inner {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 30px; height: 30px; border: 1.5px solid rgba(16, 185, 129, 0.9);
+      border-radius: 50%;
     }
-    .reticle::before { top: 50%; left: -10px; right: -10px; height: 1px; }
-    .reticle::after { left: 50%; top: -10px; bottom: -10px; width: 1px; }
+    .reticle::before, .reticle::after {
+      content: ""; position: absolute; background: rgba(255, 255, 255, 0.65);
+    }
+    .reticle::before { top: 50%; left: -12px; right: -12px; height: 1px; }
+    .reticle::after { left: 50%; top: -12px; bottom: -12px; width: 1px; }
     .level-bubble {
-      position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
-      margin: -6px 0 0 -6px; border-radius: 50%; background: #10b981;
-      border: 2px solid #ffffff; box-shadow: 0 0 6px rgba(0,0,0,0.6); transition: transform 0.08s linear, background 0.15s;
+      position: absolute; top: 50%; left: 50%; width: 14px; height: 14px;
+      margin: -7px 0 0 -7px; border-radius: 50%; background: #10b981;
+      border: 2px solid #ffffff; box-shadow: 0 0 8px rgba(0,0,0,0.75);
+      transition: transform 0.06s linear, background-color 0.12s;
     }
     .level-bubble.tilted { background: #f59e0b; }
     .level-bubble.warn { background: #ef4444; }
+
     .cam-pill-top {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5;
       display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.82); color: #f8fafc; font-size: 11px; font-weight: 700;
-      padding: 4px 8px; border-radius: 6px; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.84); color: #f8fafc; font-size: 11px; font-weight: 700;
+      padding: 4px 8px; border-radius: 6px; pointer-events: auto; font-variant-numeric: tabular-nums;
+    }
+    .pill.ok { border: 1px solid #10b981; color: #a7f3d0; }
+    .pill.tilted { border: 1px solid #f59e0b; color: #fde68a; }
+    .pill.warn { border: 1px solid #ef4444; color: #fecaca; }
+
+    /* カメラ下部リアルタイムHUD＆センサー起動ボタン */
+    .cam-hud-bottom {
+      position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 6;
+      display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+    }
+    .btn-sensor-banner {
+      pointer-events: auto; background: #0284c7; color: #ffffff; border: 1.5px solid #bae6fd;
+      border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 800;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.45); cursor: pointer;
+    }
+    .btn-sensor-banner.hidden { display: none; }
+    .live-tilt-bar {
+      width: 100%; background: rgba(15, 23, 42, 0.86); color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; padding: 5px 9px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
     }
     .flash-overlay {
       position: absolute; inset: 0; background: #ffffff; opacity: 0; z-index: 10; pointer-events: none; transition: opacity 0.18s;
@@ -240,11 +270,25 @@
           </div>
           <input id="nativeFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         </div>
-        <div class="reticle"><div id="levelBubble" class="level-bubble"></div></div>
+
+        <div class="reticle">
+          <div class="reticle-inner"></div>
+          <div id="levelBubble" class="level-bubble"></div>
+        </div>
+
         <div class="cam-pill-top">
           <span id="gpsPill" class="pill">GPS測位中...</span>
-          <span id="tiltPill" class="pill">傾き: 未取得</span>
+          <span id="tiltPill" class="pill">傾き: 待機中</span>
         </div>
+
+        <div class="cam-hud-bottom">
+          <button id="btnSensorOverlay" class="btn-sensor-banner" type="button">傾きセンサーをONにする（タップでリアルタイム計測）</button>
+          <div class="live-tilt-bar">
+            <span id="hudTiltDetail">前後: --° / 左右: --°</span>
+            <span id="hudOffsetDetail">水平ズレ目安: 0.00m</span>
+          </div>
+        </div>
+
         <div id="flashOverlay" class="flash-overlay"></div>
       </div>
 
@@ -357,6 +401,7 @@
     tiltTotal: null,
     horizOffset: 0,
     sensorActive: false,
+    hasOrientationData: false,
     burnStamp: localStorage.getItem("geosnap_burn_stamp") !== "false",
     records: [],
     map: null,
@@ -377,6 +422,9 @@
     gpsPill: document.getElementById("gpsPill"),
     tiltPill: document.getElementById("tiltPill"),
     btnSensor: document.getElementById("btnSensor"),
+    btnSensorOverlay: document.getElementById("btnSensorOverlay"),
+    hudTiltDetail: document.getElementById("hudTiltDetail"),
+    hudOffsetDetail: document.getElementById("hudOffsetDetail"),
     btnStampToggle: document.getElementById("btnStampToggle"),
     btnRefreshElev: document.getElementById("btnRefreshElev"),
     valCoord: document.getElementById("valCoord"),
@@ -416,10 +464,7 @@
       if (!("indexedDB" in window)) return reject(new Error("IndexedDB非対応"));
       let settled = false;
       const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          reject(new Error("IndexedDB timeout"));
-        }
+        if (!settled) { settled = true; reject(new Error("IndexedDB timeout")); }
       }, 1500);
       try {
         const req = indexedDB.open(DB_NAME, 1);
@@ -430,25 +475,13 @@
           }
         };
         req.onsuccess = () => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            resolve(req.result);
-          }
+          if (!settled) { settled = true; clearTimeout(timer); resolve(req.result); }
         };
         req.onerror = () => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            reject(req.error || new Error("DB open error"));
-          }
+          if (!settled) { settled = true; clearTimeout(timer); reject(req.error || new Error("DB open error")); }
         };
       } catch (e) {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          reject(e);
-        }
+        if (!settled) { settled = true; clearTimeout(timer); reject(e); }
       }
     });
   }
@@ -506,7 +539,7 @@
     } catch (_) {}
   }
 
-  // カメラ初期化（iOS Safari向けに play() 明示＆ストリーム保持）
+  // カメラ初期化
   async function initCamera() {
     el.camFallback.classList.remove("hidden");
     el.camFallbackMsg.textContent = "カメラを起動しています...";
@@ -605,7 +638,6 @@
     updateMeMarker();
   }
 
-  // GPS監視（2段階：即座に概算取得＋高精度で追従）
   function initGeolocation() {
     if (!("geolocation" in navigator)) {
       el.gpsPill.textContent = "GPS非対応";
@@ -628,7 +660,7 @@
     );
   }
 
-  // 傾きセンサー・水平ズレ目安計算
+  // 傾きセンサー・リアルタイムHUD・水平ズレ目安計算
   function recalcTiltAndOffset() {
     const h = Math.max(0, Number(state.baseHeight) || 0);
     if (state.pitch == null || state.roll == null) {
@@ -637,6 +669,8 @@
       el.valPitchRoll.textContent = "P:-- / R:--";
       el.valTiltTotal.textContent = "--- °";
       el.valOffset.textContent = "0.00 m";
+      el.hudTiltDetail.textContent = "前後: --° / 左右: --°";
+      el.hudOffsetDetail.textContent = `水平ズレ目安: 0.00m (高${h.toFixed(2)}m)`;
       return;
     }
 
@@ -646,67 +680,102 @@
     state.tiltTotal = total;
     state.horizOffset = offset;
 
-    el.valPitchRoll.textContent = `P:${state.pitch.toFixed(1)}° / R:${state.roll.toFixed(1)}°`;
+    const pSign = state.pitch >= 0 ? `+${state.pitch.toFixed(1)}` : state.pitch.toFixed(1);
+    const rSign = state.roll >= 0 ? `+${state.roll.toFixed(1)}` : state.roll.toFixed(1);
+
+    el.valPitchRoll.textContent = `P:${pSign}° / R:${rSign}°`;
     el.valTiltTotal.textContent = `${total.toFixed(1)} °`;
-    el.valOffset.textContent = `${offset.toFixed(2)} m`;
-    el.tiltPill.textContent = `傾き ${total.toFixed(1)}° / ズレ ${offset.toFixed(2)}m`;
+    el.valOffset.textContent = h === 0 && total > 0.5 ? `0.00 m (高0m)` : `${offset.toFixed(2)} m`;
+    el.tiltPill.textContent = `傾き θ: ${total.toFixed(1)}°`;
+    el.hudTiltDetail.textContent = `前後: ${pSign}° / 左右: ${rSign}° (θ=${total.toFixed(1)}°)`;
+    el.hudOffsetDetail.textContent = `ズレ目安: ${offset.toFixed(2)}m (高${h.toFixed(2)}m)`;
 
     el.valTiltTotal.classList.toggle("warn-text", total >= 10);
     el.levelBubble.classList.remove("tilted", "warn");
+    el.tiltPill.classList.remove("ok", "tilted", "warn");
+
     if (total >= 10) {
       el.levelBubble.classList.add("warn");
+      el.tiltPill.classList.add("warn");
       el.tiltStatusText.textContent = "傾き大（水平に近づけてください）";
       el.tiltStatusText.style.color = "var(--danger)";
     } else if (total >= 3) {
       el.levelBubble.classList.add("tilted");
-      el.tiltStatusText.textContent = "やや傾きあり";
+      el.tiltPill.classList.add("tilted");
+      el.tiltStatusText.textContent = "やや傾きあり（注意）";
       el.tiltStatusText.style.color = "var(--primary-dark)";
     } else {
-      el.tiltStatusText.textContent = "水平良好（真下基準）";
+      el.tiltPill.classList.add("ok");
+      el.tiltStatusText.textContent = "水平良好（3°以内）";
       el.tiltStatusText.style.color = "var(--success)";
     }
 
-    const maxPx = 24;
-    const dx = Math.max(-maxPx, Math.min(maxPx, (state.roll / 30) * maxPx));
-    const dy = Math.max(-maxPx, Math.min(maxPx, (state.pitch / 30) * maxPx));
+    // 48px半径内でバブルをリアルタイム移動（10°で外周リング付近）
+    const maxPx = 40;
+    const dx = Math.max(-maxPx, Math.min(maxPx, (state.roll / 12) * maxPx));
+    const dy = Math.max(-maxPx, Math.min(maxPx, (state.pitch / 12) * maxPx));
     el.levelBubble.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 
-  function handleOrientation(e) {
-    if (e.beta == null || e.gamma == null) return;
+  function applyTiltAngles(pitchDeg, rollDeg) {
+    if (!Number.isFinite(pitchDeg) || !Number.isFinite(rollDeg)) return;
     if (!state.sensorActive) {
       state.sensorActive = true;
       el.btnSensor.textContent = "傾き: 稼働中";
       el.btnSensor.classList.add("sensor-ok");
+      el.btnSensorOverlay.classList.add("hidden");
     }
-    let b = e.beta;
-    if (b > 90) b = 180 - b;
-    if (b < -90) b = -180 - b;
-    state.pitch = b;
-    state.roll = e.gamma;
+    state.pitch = pitchDeg;
+    state.roll = rollDeg;
     recalcTiltAndOffset();
   }
 
+  function handleOrientation(e) {
+    if (e.beta == null || e.gamma == null) return;
+    state.hasOrientationData = true;
+    let b = e.beta;
+    if (b > 90) b = 180 - b;
+    if (b < -90) b = -180 - b;
+    applyTiltAngles(b, e.gamma);
+  }
+
+  function handleDeviceMotion(e) {
+    if (state.hasOrientationData) return;
+    const acc = e.accelerationIncludingGravity;
+    if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
+    const g = Math.sqrt(acc.x ** 2 + acc.y ** 2 + acc.z ** 2);
+    if (g < 1) return;
+    const denom = Math.max(0.5, Math.abs(acc.z));
+    const rollDeg = Math.atan2(acc.x, denom) * (180 / Math.PI);
+    const pitchDeg = Math.atan2(-acc.y, denom) * (180 / Math.PI);
+    applyTiltAngles(pitchDeg, rollDeg);
+  }
+
   async function enableOrientationSensor() {
-    if (typeof DeviceOrientationEvent === "undefined") {
-      showToast("この端末は傾きセンサーに非対応です");
-      return;
-    }
-    if (typeof DeviceOrientationEvent.requestPermission === "function") {
-      try {
+    let grantedAny = false;
+    try {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
         const res = await DeviceOrientationEvent.requestPermission();
-        if (res === "granted") {
-          window.addEventListener("deviceorientation", handleOrientation, true);
-          showToast("傾きセンサーを有効化しました");
-        } else {
-          showToast("センサー許可が拒否されました");
-        }
-      } catch (_) {
-        showToast("センサー許可エラーが発生しました");
+        if (res === "granted") grantedAny = true;
+      } else {
+        grantedAny = true;
       }
+    } catch (_) {}
+
+    try {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        const resM = await DeviceMotionEvent.requestPermission();
+        if (resM === "granted") grantedAny = true;
+      }
+    } catch (_) {}
+
+    window.addEventListener("deviceorientation", handleOrientation, true);
+    window.addEventListener("devicemotion", handleDeviceMotion, true);
+
+    if (grantedAny) {
+      showToast("リアルタイム傾き計測を開始しました");
     } else {
-      window.addEventListener("deviceorientation", handleOrientation, true);
-      showToast("傾きセンサーの監視を開始しました");
+      showToast("iPhoneの設定 > Safari > モーションと画面の向きのアクセスを確認してください");
     }
   }
 
@@ -734,7 +803,7 @@
   }
 
   // 画像ソースから黒板焼込＆記録保存を行う共通処理
-  async function saveImageSourceToRecord(sourceEl, srcW, srcH) {
+  async function saveImageSourceToRecord(sourceEl, srcW, srcH, tiltSnapshot = null) {
     if (state.isCapturing) return;
     state.isCapturing = true;
     el.btnCapture.disabled = true;
@@ -744,6 +813,13 @@
       const pointNo = state.records.length + 1;
       const pointId = `PT-${String(pointNo).padStart(3, "0")}`;
       const memo = el.inputMemo.value.trim();
+
+      const snapPitch = state.pitch != null ? state.pitch : (tiltSnapshot ? tiltSnapshot.pitch : null);
+      const snapRoll = state.roll != null ? state.roll : (tiltSnapshot ? tiltSnapshot.roll : null);
+      const snapTotal = state.tiltTotal != null ? state.tiltTotal : (tiltSnapshot ? tiltSnapshot.tiltTotal : null);
+      const snapOffset = snapTotal != null
+        ? Math.max(0, Number(state.baseHeight) || 0) * Math.tan((snapTotal * Math.PI) / 180)
+        : 0;
 
       el.flash.style.opacity = "0.85";
       setTimeout(() => { el.flash.style.opacity = "0"; }, 140);
@@ -775,14 +851,14 @@
       const latStr = state.lat != null ? state.lat.toFixed(6) : "未測位";
       const lonStr = state.lon != null ? state.lon.toFixed(6) : "未測位";
       const elevStr = state.elev != null ? `${state.elev.toFixed(2)}m` : "未取得";
-      const tiltStr = state.tiltTotal != null
-        ? `P:${state.pitch.toFixed(1)}° R:${state.roll.toFixed(1)}° (合成${state.tiltTotal.toFixed(1)}°)`
-        : "未計測";
-      const offsetStr = state.tiltTotal != null ? `${state.horizOffset.toFixed(2)}m` : "0.00m";
+      const tiltStr = snapTotal != null
+        ? `P:${snapPitch.toFixed(1)}° R:${snapRoll.toFixed(1)}° (合成${snapTotal.toFixed(1)}°)`
+        : "未計測(傾きON未実行)";
+      const offsetStr = snapTotal != null ? `${snapOffset.toFixed(2)}m` : "0.00m";
       const dtStr = formatDateTime(now);
 
       if (state.burnStamp) {
-        const boxW = Math.max(280, Math.round(cw * 0.56));
+        const boxW = Math.max(280, Math.round(cw * 0.58));
         const fontSize = Math.max(13, Math.round(cw * 0.022));
         const lineH = Math.round(fontSize * 1.42);
         const lines = [
@@ -827,10 +903,10 @@
         elev: state.elev,
         elevSource: state.elevSource,
         baseHeight: Number(state.baseHeight.toFixed(2)),
-        pitch: state.pitch != null ? Number(state.pitch.toFixed(1)) : null,
-        roll: state.roll != null ? Number(state.roll.toFixed(1)) : null,
-        tiltTotal: state.tiltTotal != null ? Number(state.tiltTotal.toFixed(1)) : null,
-        horizOffset: Number(state.horizOffset.toFixed(2)),
+        pitch: snapPitch != null ? Number(snapPitch.toFixed(1)) : null,
+        roll: snapRoll != null ? Number(snapRoll.toFixed(1)) : null,
+        tiltTotal: snapTotal != null ? Number(snapTotal.toFixed(1)) : null,
+        horizOffset: Number(snapOffset.toFixed(2)),
         burnStamp: state.burnStamp,
         fileName,
         imageDataUrl
@@ -869,7 +945,9 @@
 
     el.recordList.innerHTML = state.records.map(r => {
       const hVal = r.baseHeight != null ? Number(r.baseHeight).toFixed(2) : "0.00";
-      const tiltVal = r.tiltTotal != null ? `${Number(r.tiltTotal).toFixed(1)}°` : "---";
+      const tiltVal = r.tiltTotal != null
+        ? `${Number(r.tiltTotal).toFixed(1)}° (P:${Number(r.pitch).toFixed(1)}° R:${Number(r.roll).toFixed(1)}°)`
+        : "未計測";
       const offVal = r.horizOffset != null ? `${Number(r.horizOffset).toFixed(2)}m` : "0.00m";
       const elevVal = r.elev != null ? `${Number(r.elev).toFixed(2)}m` : "未取得";
       const coordVal = (r.lat != null && r.lon != null) ? `${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}` : "未測位";
@@ -881,7 +959,8 @@
             <div class="rec-sub">${escapeHtml(r.dateTime)}</div>
             <div class="rec-sub">座標: ${coordVal}</div>
             <div class="rec-sub">地盤標高: <b>${elevVal}</b> (${escapeHtml(r.elevSource || "-")})</div>
-            <div class="rec-sub">基準高: ${hVal}m / 傾き: ${tiltVal} / ズレ目安: ${offVal}</div>
+            <div class="rec-sub">基準高: ${hVal}m / 傾き: ${tiltVal}</div>
+            <div class="rec-sub">水平ズレ目安: <b>${offVal}</b></div>
           </div>
           <div class="rec-actions">
             <button class="btn-sm" type="button" onclick="window._jumpMap('${r.id}')">地図</button>
@@ -1049,15 +1128,21 @@
 
   el.inputHeight.addEventListener("change", (e) => setBaseHeight(e.target.value));
   el.btnSensor.addEventListener("click", enableOrientationSensor);
+  el.btnSensorOverlay.addEventListener("click", enableOrientationSensor);
   el.btnRetryCam.addEventListener("click", initCamera);
-  el.btnNativeCam.addEventListener("click", () => el.nativeFileInput.click());
+
+  let nativeTiltSnapshot = null;
+  el.btnNativeCam.addEventListener("click", () => {
+    nativeTiltSnapshot = { pitch: state.pitch, roll: state.roll, tiltTotal: state.tiltTotal };
+    el.nativeFileInput.click();
+  });
   el.nativeFileInput.addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const img = new Image();
     const objUrl = URL.createObjectURL(file);
     img.onload = async () => {
-      await saveImageSourceToRecord(img, img.naturalWidth, img.naturalHeight);
+      await saveImageSourceToRecord(img, img.naturalWidth, img.naturalHeight, nativeTiltSnapshot);
       URL.revokeObjectURL(objUrl);
       el.nativeFileInput.value = "";
     };
@@ -1106,6 +1191,7 @@
 
     if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function") {
       window.addEventListener("deviceorientation", handleOrientation, true);
+      window.addEventListener("devicemotion", handleDeviceMotion, true);
     }
 
     state.records = await dbGetAll();
