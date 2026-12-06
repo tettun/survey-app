@@ -67,16 +67,19 @@
 
     /* カメラ枠・レティクル */
     .camera-box {
-      position: relative; width: 100%; height: 34vh; min-height: 190px; max-height: 300px;
+      position: relative; width: 100%; height: 34vh; min-height: 195px; max-height: 300px;
       background: #0f172a; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); flex-shrink: 0;
     }
     #videoPreview {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 1;
     }
     .cam-fallback {
-      position: absolute; inset: 0; z-index: 2; display: none; flex-direction: column;
-      align-items: center; justify-content: center; gap: 8px; color: #cbd5e1; font-size: 12px; padding: 16px; text-align: center;
+      position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; color: #f8fafc;
+      background: rgba(15, 23, 42, 0.88); font-size: 12px; padding: 14px; text-align: center;
     }
+    .cam-fallback.hidden { display: none; }
+    .cam-fallback-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     .reticle {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 68px; height: 68px; border: 1.5px solid rgba(255, 255, 255, 0.75);
@@ -99,8 +102,8 @@
       display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.78); color: #f8fafc; font-size: 11px; font-weight: 700;
-      padding: 4px 8px; border-radius: 6px; backdrop-filter: blur(4px); pointer-events: auto;
+      background: rgba(15, 23, 42, 0.82); color: #f8fafc; font-size: 11px; font-weight: 700;
+      padding: 4px 8px; border-radius: 6px; pointer-events: auto;
     }
     .flash-overlay {
       position: absolute; inset: 0; background: #ffffff; opacity: 0; z-index: 10; pointer-events: none; transition: opacity 0.18s;
@@ -115,7 +118,6 @@
       display: flex; justify-content: space-between; align-items: center;
       font-size: 11px; font-weight: 800; color: var(--muted);
     }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
     .metric {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 8px;
@@ -146,13 +148,13 @@
     .action-row { display: flex; gap: 8px; align-items: stretch; }
     .memo-input {
       flex: 1; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
-      font-size: 16px; background: var(--surface); color: var(--text); outline: none;
+      font-size: 16px; background: var(--surface); color: var(--text); outline: none; min-width: 0;
     }
     .memo-input:focus { border-color: var(--primary); }
     .btn-shutter {
       background: var(--primary); color: #ffffff; border: none; border-radius: 9px;
       padding: 0 18px; font-size: 14px; font-weight: 800; cursor: pointer;
-      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35); white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35); white-space: nowrap; flex-shrink: 0;
     }
     .btn-shutter:active { background: var(--primary-dark); transform: scale(0.98); }
 
@@ -203,10 +205,10 @@
 
     /* トースト */
     #toast {
-      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 12px; font-weight: 700;
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); color: #fff; font-size: 12px; font-weight: 700;
       padding: 8px 14px; border-radius: 20px; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s;
-      white-space: nowrap;
+      max-width: 90vw; text-align: center;
     }
     #toast.show { opacity: 1; }
   </style>
@@ -231,8 +233,12 @@
       <div class="camera-box">
         <video id="videoPreview" autoplay playsinline muted></video>
         <div id="camFallback" class="cam-fallback">
-          <div>カメラ未起動（ブラウザ許可または端末を確認してください）</div>
-          <button id="btnRetryCam" class="btn-sm" type="button">カメラ再起動</button>
+          <div id="camFallbackMsg">カメラを起動しています...</div>
+          <div class="cam-fallback-btns">
+            <button id="btnRetryCam" class="btn-sm" type="button">カメラ起動</button>
+            <button id="btnNativeCam" class="btn-sm" type="button">標準カメラで撮影</button>
+          </div>
+          <input id="nativeFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         </div>
         <div class="reticle"><div id="levelBubble" class="level-bubble"></div></div>
         <div class="cam-pill-top">
@@ -246,7 +252,7 @@
       <div class="card">
         <div class="card-header">
           <span>地盤面ベース測位・標高（DEM）</span>
-          <button id="btnRefreshElev" class="btn-sm" type="button">標高再取得</button>
+          <button id="btnRefreshElev" class="btn-sm" type="button">座標・標高更新</button>
         </div>
         <div class="grid-3">
           <div class="metric">
@@ -255,7 +261,7 @@
           </div>
           <div class="metric">
             <div class="metric-label">地盤標高 (DEM)</div>
-            <div id="valElev" class="metric-val highlight">取得中...</div>
+            <div id="valElev" class="metric-val highlight">待機中</div>
           </div>
           <div class="metric">
             <div class="metric-label">GPS誤差 / ソース</div>
@@ -311,7 +317,7 @@
       <div id="mapContainer"></div>
     </section>
 
-    <!-- タブ3: 一覧・CSV/ZIP出力 -->
+    <!-- タブ3: 一覧・出力 -->
     <section id="pane-list" class="tab-pane">
       <div class="export-bar">
         <span id="recordCountLabel" style="font-size:12px; font-weight:800;">記録: 0件</span>
@@ -337,7 +343,6 @@
 
 <script>
 (() => {
-  // 状態管理
   const state = {
     lat: null,
     lon: null,
@@ -356,14 +361,17 @@
     records: [],
     map: null,
     markersLayer: null,
-    meMarker: null
+    meMarker: null,
+    isCapturing: false
   };
 
-  // DOM参照
   const el = {
     video: document.getElementById("videoPreview"),
     camFallback: document.getElementById("camFallback"),
+    camFallbackMsg: document.getElementById("camFallbackMsg"),
     btnRetryCam: document.getElementById("btnRetryCam"),
+    btnNativeCam: document.getElementById("btnNativeCam"),
+    nativeFileInput: document.getElementById("nativeFileInput"),
     flash: document.getElementById("flashOverlay"),
     levelBubble: document.getElementById("levelBubble"),
     gpsPill: document.getElementById("gpsPill"),
@@ -396,15 +404,16 @@
     el.toast.textContent = msg;
     el.toast.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2400);
+    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
   }
 
-  // IndexedDB
+  // IndexedDB（失敗時はメモリフォールバックで動作継続）
   const DB_NAME = "GeoSnapSurveyDB_v1";
   const STORE_NAME = "records";
 
   function openDB() {
     return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) return reject(new Error("IndexedDB非対応"));
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
@@ -413,66 +422,97 @@
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () => reject(req.error || new Error("DB open error"));
     });
   }
 
   async function dbGetAll() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.createdAt - a.createdAt));
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.createdAt - a.createdAt));
+        req.onerror = () => reject(req.error);
+      });
+    } catch (_) {
+      return [];
+    }
   }
 
   async function dbPut(record) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(record);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   async function dbDelete(id) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
   }
 
   async function dbClear() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    try {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
   }
 
-  // カメラ初期化
+  // カメラ初期化（iOS Safari向けに play() を明示実行）
   async function initCamera() {
+    el.camFallback.classList.remove("hidden");
+    el.camFallbackMsg.textContent = "カメラを起動しています...";
     try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("getUserMedia未対応");
+      }
       if (el.video.srcObject) {
         el.video.srcObject.getTracks().forEach(t => t.stop());
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+      } catch (_) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       el.video.srcObject = stream;
-      el.camFallback.style.display = "none";
+      el.video.setAttribute("playsinline", "true");
+      el.video.muted = true;
+      await el.video.play();
+      el.camFallback.classList.add("hidden");
     } catch (err) {
-      el.camFallback.style.display = "flex";
+      el.camFallback.classList.remove("hidden");
+      el.camFallbackMsg.textContent = "カメラ映像を取得できませんでした。「カメラ起動」または「標準カメラで撮影」をお試しください。";
     }
   }
+
+  el.video.addEventListener("playing", () => {
+    el.camFallback.classList.add("hidden");
+  });
 
   // 標高取得（国土地理院API → Open-Meteoフォールバック）
   async function fetchElevation(lat, lon) {
@@ -525,27 +565,37 @@
     el.valAcc.textContent = `±${state.acc != null ? Math.round(state.acc) : "-"}m / ${state.elevSource}`;
   }
 
-  // GPS監視
+  function onPositionSuccess(pos) {
+    state.lat = pos.coords.latitude;
+    state.lon = pos.coords.longitude;
+    state.acc = pos.coords.accuracy;
+    el.gpsPill.textContent = `GPS ±${Math.round(state.acc)}m`;
+    el.valCoord.textContent = `${state.lat.toFixed(6)}, ${state.lon.toFixed(6)}`;
+    el.valAcc.textContent = `±${Math.round(state.acc)}m / ${state.elevSource}`;
+    updateCurrentElevation(false);
+    updateMeMarker();
+  }
+
+  // GPS監視（2段階：即座に概算取得＋高精度で追従）
   function initGeolocation() {
     if (!("geolocation" in navigator)) {
       el.gpsPill.textContent = "GPS非対応";
       return;
     }
+    el.gpsPill.textContent = "GPS測位中...";
+    navigator.geolocation.getCurrentPosition(
+      onPositionSuccess,
+      () => {},
+      { enableHighAccuracy: false, maximumAge: 30000, timeout: 6000 }
+    );
     navigator.geolocation.watchPosition(
-      (pos) => {
-        state.lat = pos.coords.latitude;
-        state.lon = pos.coords.longitude;
-        state.acc = pos.coords.accuracy;
-        el.gpsPill.textContent = `GPS ±${Math.round(state.acc)}m`;
-        el.valCoord.textContent = `${state.lat.toFixed(6)}, ${state.lon.toFixed(6)}`;
-        el.valAcc.textContent = `±${Math.round(state.acc)}m / ${state.elevSource}`;
-        updateCurrentElevation(false);
-        updateMeMarker();
+      onPositionSuccess,
+      (err) => {
+        if (state.lat == null) {
+          el.gpsPill.textContent = err.code === 1 ? "GPS許可が必要" : "GPS受信待機中";
+        }
       },
-      () => {
-        el.gpsPill.textContent = "GPS待機/許可確認";
-      },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
     );
   }
 
@@ -561,7 +611,6 @@
       return;
     }
 
-    // 水平（真下向き: beta=0, gamma=0）からの合成傾き角
     const total = Math.min(85, Math.sqrt(state.pitch ** 2 + state.roll ** 2));
     const offset = h * Math.tan((total * Math.PI) / 180);
 
@@ -573,7 +622,6 @@
     el.valOffset.textContent = `${offset.toFixed(2)} m`;
     el.tiltPill.textContent = `傾き ${total.toFixed(1)}° / ズレ ${offset.toFixed(2)}m`;
 
-    // 警戒色と水準器バブル移動
     el.valTiltTotal.classList.toggle("warn-text", total >= 10);
     el.levelBubble.classList.remove("tilted", "warn");
     if (total >= 10) {
@@ -602,7 +650,6 @@
       el.btnSensor.textContent = "傾き: 稼働中";
       el.btnSensor.classList.add("sensor-ok");
     }
-    // 背面カメラで真下撮影する水平姿勢を 0° とする
     let b = e.beta;
     if (b > 90) b = 180 - b;
     if (b < -90) b = -180 - b;
@@ -625,7 +672,7 @@
         } else {
           showToast("センサー許可が拒否されました");
         }
-      } catch (err) {
+      } catch (_) {
         showToast("センサー許可エラーが発生しました");
       }
     } else {
@@ -634,7 +681,6 @@
     }
   }
 
-  // 高さプリセット・入力同期
   function setBaseHeight(val) {
     const num = Math.max(0, Math.min(50, parseFloat(val) || 0));
     state.baseHeight = num;
@@ -646,7 +692,6 @@
     recalcTiltAndOffset();
   }
 
-  // 日時フォーマット
   function formatDateTime(ts) {
     const d = new Date(ts);
     const pad = (n) => String(n).padStart(2, "0");
@@ -659,104 +704,131 @@
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   }
 
-  // 撮影・黒板スタンプ焼込・保存
+  // 画像ソースから黒板焼込＆記録保存を行う共通処理
+  async function saveImageSourceToRecord(sourceEl, srcW, srcH) {
+    if (state.isCapturing) return;
+    state.isCapturing = true;
+    el.btnCapture.disabled = true;
+
+    try {
+      const now = Date.now();
+      const pointNo = state.records.length + 1;
+      const pointId = `PT-${String(pointNo).padStart(3, "0")}`;
+      const memo = el.inputMemo.value.trim();
+
+      el.flash.style.opacity = "0.85";
+      setTimeout(() => { el.flash.style.opacity = "0"; }, 140);
+
+      // メモリ上限対策のため長辺最大1280pxにリサイズ
+      const maxDim = 1280;
+      let cw = srcW || 1280;
+      let ch = srcH || 960;
+      if (cw > maxDim || ch > maxDim) {
+        const scale = maxDim / Math.max(cw, ch);
+        cw = Math.round(cw * scale);
+        ch = Math.round(ch * scale);
+      }
+
+      const canvas = el.canvas;
+      const ctx = canvas.getContext("2d");
+      canvas.width = cw;
+      canvas.height = ch;
+
+      if (sourceEl) {
+        ctx.drawImage(sourceEl, 0, 0, cw, ch);
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = `bold ${Math.round(cw * 0.032)}px sans-serif`;
+        ctx.fillText("GEO-RECORD (NO CAMERA STREAM)", 36, ch * 0.35);
+      }
+
+      const latStr = state.lat != null ? state.lat.toFixed(6) : "未測位";
+      const lonStr = state.lon != null ? state.lon.toFixed(6) : "未測位";
+      const elevStr = state.elev != null ? `${state.elev.toFixed(2)}m` : "未取得";
+      const tiltStr = state.tiltTotal != null
+        ? `P:${state.pitch.toFixed(1)}° R:${state.roll.toFixed(1)}° (合成${state.tiltTotal.toFixed(1)}°)`
+        : "未計測";
+      const offsetStr = state.tiltTotal != null ? `${state.horizOffset.toFixed(2)}m` : "0.00m";
+      const dtStr = formatDateTime(now);
+
+      if (state.burnStamp) {
+        const boxW = Math.max(280, Math.round(cw * 0.56));
+        const fontSize = Math.max(13, Math.round(cw * 0.022));
+        const lineH = Math.round(fontSize * 1.42);
+        const lines = [
+          `測点: ${memo ? `${pointId} (${memo})` : pointId}`,
+          `日時: ${dtStr}`,
+          `座標: ${latStr}, ${lonStr}`,
+          `地盤標高: ${elevStr} [${state.elevSource}]`,
+          `地盤基準高: ${state.baseHeight.toFixed(2)}m`,
+          `傾き: ${tiltStr}`,
+          `水平ズレ目安: ${offsetStr}`
+        ];
+        const pad = Math.round(fontSize * 0.8);
+        const boxH = lines.length * lineH + pad * 2;
+        const x = Math.round(cw * 0.025);
+        const y = ch - boxH - Math.round(ch * 0.025);
+
+        ctx.fillStyle = "rgba(12, 36, 26, 0.86)";
+        ctx.fillRect(x, y, boxW, boxH);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = Math.max(2, Math.round(cw * 0.0025));
+        ctx.strokeRect(x, y, boxW, boxH);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Yu Gothic", sans-serif`;
+        lines.forEach((line, i) => {
+          ctx.fillText(line, x + pad, y + pad + fontSize + i * lineH, boxW - pad * 2);
+        });
+      }
+
+      const imageDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      const fileName = `${pointId}_${formatFileStamp(now)}.jpg`;
+
+      const record = {
+        id: `${now}_${pointNo}`,
+        pointId,
+        memo,
+        createdAt: now,
+        dateTime: dtStr,
+        lat: state.lat,
+        lon: state.lon,
+        acc: state.acc,
+        elev: state.elev,
+        elevSource: state.elevSource,
+        baseHeight: Number(state.baseHeight.toFixed(2)),
+        pitch: state.pitch != null ? Number(state.pitch.toFixed(1)) : null,
+        roll: state.roll != null ? Number(state.roll.toFixed(1)) : null,
+        tiltTotal: state.tiltTotal != null ? Number(state.tiltTotal.toFixed(1)) : null,
+        horizOffset: Number(state.horizOffset.toFixed(2)),
+        burnStamp: state.burnStamp,
+        fileName,
+        imageDataUrl
+      };
+
+      const savedToDb = await dbPut(record);
+      state.records.unshift(record);
+      el.inputMemo.value = "";
+      renderList();
+      renderMapMarkers();
+      showToast(savedToDb ? `${pointId} を記録しました` : `${pointId} を記録しました（一時保存）`);
+    } catch (err) {
+      showToast(`記録エラー: ${err && err.message ? err.message : "処理に失敗しました"}`);
+    } finally {
+      state.isCapturing = false;
+      el.btnCapture.disabled = false;
+    }
+  }
+
   async function capturePoint() {
-    const now = Date.now();
-    const pointNo = state.records.length + 1;
-    const pointId = `PT-${String(pointNo).padStart(3, "0")}`;
-    const memo = el.inputMemo.value.trim();
-
-    // フラッシュ演出
-    el.flash.style.opacity = "0.85";
-    setTimeout(() => { el.flash.style.opacity = "0"; }, 140);
-
-    const canvas = el.canvas;
-    const ctx = canvas.getContext("2d");
-    const vw = el.video.videoWidth || 1280;
-    const vh = el.video.videoHeight || 960;
-    canvas.width = vw;
-    canvas.height = vh;
-
-    if (el.video.srcObject && vw > 0) {
-      ctx.drawImage(el.video, 0, 0, vw, vh);
+    const hasVideo = el.video.srcObject && el.video.videoWidth > 0 && el.video.videoHeight > 0;
+    if (hasVideo) {
+      await saveImageSourceToRecord(el.video, el.video.videoWidth, el.video.videoHeight);
     } else {
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, vw, vh);
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = `bold ${Math.round(vw * 0.03)}px sans-serif`;
-      ctx.fillText("NO CAMERA PREVIEW", 40, vh / 2);
+      await saveImageSourceToRecord(null, 1280, 960);
     }
-
-    const latStr = state.lat != null ? state.lat.toFixed(6) : "未測位";
-    const lonStr = state.lon != null ? state.lon.toFixed(6) : "未測位";
-    const elevStr = state.elev != null ? `${state.elev.toFixed(2)}m` : "未取得";
-    const tiltStr = state.tiltTotal != null
-      ? `P:${state.pitch.toFixed(1)}° R:${state.roll.toFixed(1)}° (合成${state.tiltTotal.toFixed(1)}°)`
-      : "未計測";
-    const offsetStr = state.tiltTotal != null ? `${state.horizOffset.toFixed(2)}m` : "0.00m";
-    const dtStr = formatDateTime(now);
-
-    if (state.burnStamp) {
-      const boxW = Math.max(300, Math.round(vw * 0.54));
-      const fontSize = Math.max(14, Math.round(vw * 0.021));
-      const lineH = Math.round(fontSize * 1.42);
-      const lines = [
-        `測点: ${memo ? `${pointId} (${memo})` : pointId}`,
-        `日時: ${dtStr}`,
-        `座標: ${latStr}, ${lonStr}`,
-        `地盤標高: ${elevStr} [${state.elevSource}]`,
-        `地盤基準高: ${state.baseHeight.toFixed(2)}m`,
-        `傾き: ${tiltStr}`,
-        `水平ズレ目安: ${offsetStr}`
-      ];
-      const pad = Math.round(fontSize * 0.85);
-      const boxH = lines.length * lineH + pad * 2;
-      const x = Math.round(vw * 0.025);
-      const y = vh - boxH - Math.round(vh * 0.025);
-
-      ctx.fillStyle = "rgba(12, 36, 26, 0.86)";
-      ctx.fillRect(x, y, boxW, boxH);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.lineWidth = Math.max(2, Math.round(vw * 0.0025));
-      ctx.strokeRect(x, y, boxW, boxH);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Yu Gothic", sans-serif`;
-      lines.forEach((line, i) => {
-        ctx.fillText(line, x + pad, y + pad + fontSize + i * lineH, boxW - pad * 2);
-      });
-    }
-
-    const imageDataUrl = canvas.toDataURL("image/jpeg", 0.86);
-    const fileName = `${pointId}_${formatFileStamp(now)}.jpg`;
-
-    const record = {
-      id: `${now}_${pointNo}`,
-      pointId,
-      memo,
-      createdAt: now,
-      dateTime: dtStr,
-      lat: state.lat,
-      lon: state.lon,
-      acc: state.acc,
-      elev: state.elev,
-      elevSource: state.elevSource,
-      baseHeight: Number(state.baseHeight.toFixed(2)),
-      pitch: state.pitch != null ? Number(state.pitch.toFixed(1)) : null,
-      roll: state.roll != null ? Number(state.roll.toFixed(1)) : null,
-      tiltTotal: state.tiltTotal != null ? Number(state.tiltTotal.toFixed(1)) : null,
-      horizOffset: Number(state.horizOffset.toFixed(2)),
-      burnStamp: state.burnStamp,
-      fileName,
-      imageDataUrl
-    };
-
-    await dbPut(record);
-    state.records.unshift(record);
-    el.inputMemo.value = "";
-    renderList();
-    renderMapMarkers();
-    showToast(`${pointId} を記録しました`);
   }
 
   // 一覧描画
@@ -798,7 +870,7 @@
 
   // 地図初期化・マーカー更新
   function initMap() {
-    if (state.map) return;
+    if (state.map || typeof L === "undefined") return;
     const initLat = state.lat || 34.7815;
     const initLon = state.lon || 135.4958;
     state.map = L.map("mapContainer").setView([initLat, initLon], 17);
@@ -929,7 +1001,6 @@
     showToast("ZIP一括ダウンロードが完了しました");
   }
 
-  // タブ切替
   function switchTab(tabName) {
     document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
     document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `pane-${tabName}`));
@@ -951,9 +1022,24 @@
   el.inputHeight.addEventListener("change", (e) => setBaseHeight(e.target.value));
   el.btnSensor.addEventListener("click", enableOrientationSensor);
   el.btnRetryCam.addEventListener("click", initCamera);
+  el.btnNativeCam.addEventListener("click", () => el.nativeFileInput.click());
+  el.nativeFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = async () => {
+      await saveImageSourceToRecord(img, img.naturalWidth, img.naturalHeight);
+      URL.revokeObjectURL(objUrl);
+      el.nativeFileInput.value = "";
+    };
+    img.src = objUrl;
+  });
+
   el.btnRefreshElev.addEventListener("click", () => {
+    initGeolocation();
     updateCurrentElevation(true);
-    showToast("地盤標高を再取得しています");
+    showToast("座標と地盤標高を更新しています");
   });
 
   el.btnStampToggle.addEventListener("click", () => {
