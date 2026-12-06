@@ -407,22 +407,49 @@
     showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
   }
 
-  // IndexedDB（失敗時はメモリフォールバックで動作継続）
+  // IndexedDB（1.5秒タイムアウト＋失敗時メモリフォールバック付き）
   const DB_NAME = "GeoSnapSurveyDB_v1";
   const STORE_NAME = "records";
 
   function openDB() {
     return new Promise((resolve, reject) => {
       if (!("indexedDB" in window)) return reject(new Error("IndexedDB非対応"));
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME, { keyPath: "id" });
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error("IndexedDB timeout"));
         }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error("DB open error"));
+      }, 1500);
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(req.result);
+          }
+        };
+        req.onerror = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(req.error || new Error("DB open error"));
+          }
+        };
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(e);
+        }
+      }
     });
   }
 
@@ -479,7 +506,7 @@
     } catch (_) {}
   }
 
-  // カメラ初期化（iOS Safari向けに play() を明示実行）
+  // カメラ初期化（iOS Safari向けに play() 明示＆ストリーム保持）
   async function initCamera() {
     el.camFallback.classList.remove("hidden");
     el.camFallbackMsg.textContent = "カメラを起動しています...";
@@ -487,26 +514,28 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error("getUserMedia未対応");
       }
-      if (el.video.srcObject) {
-        el.video.srcObject.getTracks().forEach(t => t.stop());
+      if (!el.video.srcObject || !el.video.srcObject.active) {
+        if (el.video.srcObject) {
+          el.video.srcObject.getTracks().forEach(t => t.stop());
+        }
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+          });
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        el.video.srcObject = stream;
       }
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false
-        });
-      } catch (_) {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      }
-      el.video.srcObject = stream;
       el.video.setAttribute("playsinline", "true");
       el.video.muted = true;
       await el.video.play();
       el.camFallback.classList.add("hidden");
     } catch (err) {
       el.camFallback.classList.remove("hidden");
-      el.camFallbackMsg.textContent = "カメラ映像を取得できませんでした。「カメラ起動」または「標準カメラで撮影」をお試しください。";
+      el.camFallbackMsg.textContent = "「カメラ起動」をタップするか、「標準カメラで撮影」をお試しください。";
     }
   }
 
@@ -719,7 +748,6 @@
       el.flash.style.opacity = "0.85";
       setTimeout(() => { el.flash.style.opacity = "0"; }, 140);
 
-      // メモリ上限対策のため長辺最大1280pxにリサイズ
       const maxDim = 1280;
       let cw = srcW || 1280;
       let ch = srcH || 960;
