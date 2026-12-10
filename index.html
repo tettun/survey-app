@@ -14,16 +14,19 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin=""></script>
   <style>
     :root {
-      --bg: #f1f5f9;
+      --bg: #e2e8f0;
       --surface: #ffffff;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
+      --border: #94a3b8;
+      --border-soft: #cbd5e1;
+      --text: #020617;
+      --muted: #1e293b;
       --primary: #d97706;
-      --primary-dark: #b45309;
-      --accent: #0284c7;
-      --success: #059669;
-      --danger: #dc2626;
+      --primary-dark: #92400e;
+      --accent: #0369a1;
+      --single: #0f766e;
+      --single-dark: #115e59;
+      --success: #047857;
+      --danger: #b91c1c;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -40,296 +43,379 @@
       background: var(--bg);
     }
     header {
-      flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border);
-      padding: calc(7px + var(--safe-top)) 10px 7px 10px;
+      flex-shrink: 0; background: var(--surface); border-bottom: 2px solid var(--border);
+      padding: calc(6px + var(--safe-top)) 10px 6px 10px;
       display: flex; align-items: center; justify-content: space-between; gap: 6px; z-index: 20;
     }
     .brand { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
-    .brand-icon { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
-    .brand-title { font-size: 14px; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+    .brand-icon { width: 24px; height: 24px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
+    .brand-title { font-size: 15px; font-weight: 900; white-space: nowrap; flex-shrink: 0; color: var(--text); }
     .proj-pill {
-      font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px;
-      background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd;
+      font-size: 12px; font-weight: 800; padding: 6px 9px; border-radius: 7px;
+      background: #dbeafe; color: #1e3a8a; border: 1.5px solid #3b82f6;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; cursor: pointer;
     }
-    .header-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .btn-sm {
-      font-size: 11px; font-weight: 700; padding: 5px 8px; border-radius: 6px;
-      border: 1px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer; white-space: nowrap;
+      font-size: 12px; font-weight: 800; padding: 7px 9px; border-radius: 7px;
+      border: 1.5px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer; white-space: nowrap;
+      min-height: 36px;
     }
-    .btn-sm:active { background: #e2e8f0; }
-    .btn-sm.active-toggle { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
-    .btn-sm.sensor-ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .btn-sm:active { background: #cbd5e1; }
+    .btn-sm.active-toggle { background: #fef3c7; border-color: #d97706; color: #78350f; }
+    .btn-sm.sensor-ok { background: #d1fae5; border-color: #059669; color: #064e3b; }
 
     main {
       flex: 1; overflow-y: auto; overflow-x: hidden;
-      padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
+      padding: 6px 8px; display: flex; flex-direction: column; gap: 6px;
     }
-    .tab-pane { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+    .tab-pane { display: none; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
     .tab-pane.active { display: flex; }
 
-    /* カメラ枠（高さ設定を集約した分、広く確保） */
+    /* カメラ枠（片手操作スペース確保のため高さを最適化） */
     .camera-box {
-      position: relative; width: 100%; height: 42vh; min-height: 230px; max-height: 380px;
-      background: #0f172a; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); flex-shrink: 0;
+      position: relative; width: 100%; height: 30vh; min-height: 185px; max-height: 290px;
+      background: #020617; border-radius: 12px; overflow: hidden; border: 2px solid #475569; flex-shrink: 0;
     }
     #videoPreview {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 1;
     }
     .cam-fallback {
       position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 8px; color: #f8fafc;
-      background: rgba(15, 23, 42, 0.88); font-size: 12px; padding: 14px; text-align: center;
+      align-items: center; justify-content: center; gap: 8px; color: #ffffff;
+      background: rgba(2, 6, 23, 0.92); font-size: 13px; font-weight: 700; padding: 14px; text-align: center;
     }
     .cam-fallback.hidden { display: none; }
     .cam-fallback-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
-    /* 斜めターゲット照準 */
+    /* 斜めターゲット照準（太線・高視認性） */
     .reticle {
-      position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%);
-      width: 76px; height: 76px; border: 2px solid rgba(255, 255, 255, 0.85);
+      position: absolute; top: 41%; left: 50%; transform: translate(-50%, -50%);
+      width: 74px; height: 74px; border: 3px solid #ffffff;
       border-radius: 50%; z-index: 4; pointer-events: none; transition: border-color 0.2s;
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.65);
     }
-    .reticle.ok { border-color: #10b981; }
-    .reticle.warn-range { border-color: #f59e0b; }
-    .reticle.over-limit { border-color: #ef4444; }
-    .reticle.locked { box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.7); }
+    .reticle.ok { border-color: #34d399; }
+    .reticle.warn-range { border-color: #fbbf24; }
+    .reticle.over-limit { border-color: #f87171; }
+    .reticle.locked { box-shadow: 0 0 0 4px #38bdf8; }
     .reticle::before, .reticle::after {
-      content: ""; position: absolute; background: rgba(255, 255, 255, 0.85);
+      content: ""; position: absolute; background: #ffffff;
+      box-shadow: 0 0 2px rgba(0,0,0,0.8);
     }
-    .reticle::before { top: 50%; left: -14px; right: -14px; height: 1.5px; }
-    .reticle::after { left: 50%; top: -14px; bottom: -14px; width: 1.5px; }
+    .reticle::before { top: 50%; left: -14px; right: -14px; height: 2px; }
+    .reticle::after { left: 50%; top: -14px; bottom: -14px; width: 2px; }
     .reticle-center-dot {
-      position: absolute; top: 50%; left: 50%; width: 8px; height: 8px;
-      margin: -4px 0 0 -4px; border-radius: 50%; background: #ef4444; border: 1.5px solid #ffffff;
+      position: absolute; top: 50%; left: 50%; width: 10px; height: 10px;
+      margin: -5px 0 0 -5px; border-radius: 50%; background: #ef4444; border: 2px solid #ffffff;
     }
 
     .cam-pill-top {
-      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5;
+      position: absolute; top: 7px; left: 7px; right: 7px; z-index: 5;
       display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.86); color: #f8fafc; font-size: 11px; font-weight: 700;
-      padding: 4px 8px; border-radius: 6px; pointer-events: auto; font-variant-numeric: tabular-nums;
+      background: rgba(2, 6, 23, 0.94); color: #ffffff; font-size: 12px; font-weight: 800;
+      padding: 5px 9px; border-radius: 7px; pointer-events: auto; font-variant-numeric: tabular-nums;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
     }
-    .pill.ok { border: 1px solid #10b981; color: #a7f3d0; }
-    .pill.tilted { border: 1px solid #f59e0b; color: #fde68a; background: rgba(120, 53, 15, 0.92); }
-    .pill.warn { border: 1px solid #ef4444; color: #fecaca; background: rgba(127, 29, 29, 0.94); }
+    .pill.ok { border: 2px solid #34d399; color: #a7f3d0; }
+    .pill.tilted { border: 2px solid #fbbf24; color: #fef08a; background: rgba(120, 53, 15, 0.96); }
+    .pill.warn { border: 2px solid #f87171; color: #fecaca; background: rgba(127, 29, 29, 0.96); }
 
-    /* カメラ下部リアルタイムHUD */
+    /* カメラ下部リアルタイムHUD（親指で押しやすい大型角度ロックボタン） */
     .cam-hud-bottom {
-      position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 6;
+      position: absolute; bottom: 7px; left: 7px; right: 7px; z-index: 6;
       display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none;
     }
     .btn-sensor-banner {
-      pointer-events: auto; background: #0284c7; color: #ffffff; border: 1.5px solid #bae6fd;
-      border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 800;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.45); cursor: pointer;
+      pointer-events: auto; background: #0284c7; color: #ffffff; border: 2px solid #ffffff;
+      border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 900;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.6); cursor: pointer;
     }
     .btn-sensor-banner.hidden { display: none; }
     .live-tilt-bar {
-      width: 100%; background: rgba(15, 23, 42, 0.88); color: #f8fafc;
-      border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; padding: 5px 8px;
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: auto;
+      width: 100%; background: rgba(2, 6, 23, 0.95); color: #ffffff;
+      border: 1.5px solid rgba(255,255,255,0.4); border-radius: 9px; padding: 5px 7px 5px 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: auto;
     }
     .btn-lock-hud {
-      background: #1e293b; color: #f8fafc; border: 1px solid #64748b;
-      border-radius: 5px; padding: 4px 9px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+      background: #1e293b; color: #ffffff; border: 2px solid #94a3b8;
+      border-radius: 8px; padding: 0 13px; min-height: 42px; font-size: 13px; font-weight: 900;
+      cursor: pointer; flex-shrink: 0;
     }
     .btn-lock-hud.locked {
-      background: #2563eb; border-color: #93c5fd; color: #ffffff;
+      background: #2563eb; border-color: #ffffff; color: #ffffff;
+      box-shadow: 0 0 0 2px #2563eb;
     }
     .alert-strip {
-      width: 100%; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 800;
-      text-align: center; display: none; pointer-events: auto;
+      width: 100%; border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 900;
+      text-align: center; display: none; pointer-events: auto; border: 1.5px solid #ffffff;
     }
-    .alert-strip.warn-1m { display: block; background: rgba(217, 119, 6, 0.94); color: #ffffff; }
-    .alert-strip.over-2m { display: block; background: rgba(220, 38, 38, 0.95); color: #ffffff; }
+    .alert-strip.warn-1m { display: block; background: #b45309; color: #ffffff; }
+    .alert-strip.over-2m { display: block; background: #b91c1c; color: #ffffff; }
     .flash-overlay {
       position: absolute; inset: 0; background: #ffffff; opacity: 0; z-index: 10; pointer-events: none; transition: opacity 0.18s;
     }
 
-    /* 情報カード */
+    /* 高コントラスト情報カード */
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
-      display: flex; flex-direction: column; gap: 6px;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 7px 9px;
+      display: flex; flex-direction: column; gap: 5px;
     }
     .card-header {
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 800; color: var(--muted);
+      font-size: 12px; font-weight: 800; color: var(--muted);
     }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     .metric {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 7px; min-width: 0;
+      background: #f8fafc; border: 1.5px solid var(--border-soft); border-radius: 8px; padding: 5px 7px; min-width: 0;
+      transition: background-color 0.15s, border-color 0.15s;
     }
-    .metric-label { font-size: 10px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .metric-val { font-size: 12px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric.dist-ok { background: #ecfdf5; border-color: #10b981; }
+    .metric.dist-warn { background: #fffbeb; border-color: #f59e0b; }
+    .metric.dist-over { background: #fef2f2; border-color: #ef4444; }
+    .metric-label { font-size: 11px; color: var(--muted); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric-val { font-size: 14px; font-weight: 900; margin-top: 1px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .metric-val.highlight { color: var(--accent); }
+    .metric-val.ok-text { color: var(--success); }
     .metric-val.warn-1m-text { color: var(--primary-dark); }
     .metric-val.warn-text { color: var(--danger); }
 
-    /* メモ・シャッター・例外記録バー */
-    .action-row { display: flex; gap: 8px; align-items: stretch; }
+    /* 下部操作パネル（親指操作ゾーンへ集約・大型化） */
+    .thumb-control-panel {
+      margin-top: auto;
+      background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 8px;
+      display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+    }
+    .classify-row {
+      display: flex; align-items: center; gap: 6px; justify-content: space-between;
+    }
+    .group-scroll {
+      display: flex; gap: 5px; overflow-x: auto; flex: 1; min-width: 0;
+      scrollbar-width: none;
+    }
+    .group-scroll::-webkit-scrollbar { display: none; }
+    .grp-chip {
+      font-size: 13px; font-weight: 800; padding: 0 11px; min-height: 38px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: #f8fafc; color: var(--text);
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .grp-chip.active {
+      background: #1d4ed8; border-color: #1e3a8a; color: #ffffff;
+    }
+    .mode-switch {
+      display: inline-flex; border: 2px solid #475569; border-radius: 9px; overflow: hidden; flex-shrink: 0;
+    }
+    .mode-btn {
+      font-size: 13px; font-weight: 900; padding: 0 11px; min-height: 38px; border: none;
+      background: #f1f5f9; color: var(--muted); cursor: pointer; white-space: nowrap;
+    }
+    .mode-btn.active-perim { background: var(--primary); color: #ffffff; }
+    .mode-btn.active-single { background: var(--single); color: #ffffff; }
+
+    .single-tags-row {
+      display: none; gap: 5px; overflow-x: auto; padding-top: 4px;
+      border-top: 1.5px dashed var(--border-soft); scrollbar-width: none;
+    }
+    .single-tags-row.show { display: flex; }
+    .single-tags-row::-webkit-scrollbar { display: none; }
+    .tag-chip {
+      font-size: 13px; font-weight: 800; padding: 0 11px; min-height: 36px; border-radius: 999px;
+      border: 1.5px solid #0d9488; background: #f0fdfa; color: #115e59;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .tag-chip.active {
+      background: var(--single); border-color: var(--single-dark); color: #ffffff;
+    }
+
+    /* メモ入力＋ワンタップクリア */
+    .memo-wrap {
+      position: relative; display: flex; align-items: center; width: 100%;
+    }
     .memo-input {
-      flex: 1; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
-      font-size: 16px; background: var(--surface); color: var(--text); outline: none; min-width: 0;
+      width: 100%; border: 1.5px solid var(--border); border-radius: 9px; padding: 9px 40px 9px 11px;
+      font-size: 16px; font-weight: 700; background: #f8fafc; color: var(--text); outline: none;
+      min-height: 44px;
     }
-    .memo-input:focus { border-color: var(--primary); }
+    .memo-input:focus { border-color: #1d4ed8; background: #ffffff; }
+    .btn-clear-memo {
+      position: absolute; right: 5px; width: 34px; height: 34px; border-radius: 7px;
+      border: 1px solid var(--border-soft); background: #e2e8f0; color: var(--text);
+      font-size: 15px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* 大型シャッターボタン＆例外記録バー */
     .btn-shutter {
-      background: var(--primary); color: #ffffff; border: none; border-radius: 9px;
-      padding: 0 16px; font-size: 14px; font-weight: 800; cursor: pointer;
-      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35); white-space: nowrap; flex-shrink: 0;
+      width: 100%; min-height: 54px;
+      background: var(--primary); color: #ffffff; border: 2px solid #78350f; border-radius: 12px;
+      padding: 10px 16px; font-size: 17px; font-weight: 900; letter-spacing: 0.02em; cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;
     }
-    .btn-shutter:active:not(:disabled) { background: var(--primary-dark); transform: scale(0.98); }
+    .btn-shutter.single-mode {
+      background: var(--single); border-color: #134e4a;
+    }
+    .btn-shutter:active:not(:disabled) { transform: scale(0.985); }
     .btn-shutter:disabled {
-      background: #94a3b8; box-shadow: none; cursor: not-allowed; opacity: 0.85; font-size: 12px;
+      background: #64748b; border-color: #334155; color: #f8fafc; box-shadow: none; cursor: not-allowed; font-size: 15px;
     }
+
     .override-bar {
-      display: none; justify-content: space-between; align-items: center; gap: 8px;
-      background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 10px;
-      font-size: 11px; color: #991b1b; font-weight: 700;
+      display: none; flex-direction: column; gap: 6px;
+      background: #fef2f2; border: 2px solid #dc2626; border-radius: 10px; padding: 8px 10px;
+      font-size: 12px; color: #7f1d1d; font-weight: 800;
     }
     .override-bar.show { display: flex; }
     .btn-override {
-      background: #dc2626; color: #ffffff; border: none; border-radius: 6px;
-      padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      width: 100%; min-height: 44px; background: #dc2626; color: #ffffff; border: none; border-radius: 8px;
+      padding: 8px 12px; font-size: 14px; font-weight: 900; cursor: pointer;
     }
 
     /* 地図タブ */
     #mapContainer {
-      flex: 1; width: 100%; min-height: 260px; border-radius: 10px; border: 1px solid var(--border); z-index: 1;
+      flex: 1; width: 100%; min-height: 260px; border-radius: 10px; border: 1.5px solid var(--border); z-index: 1;
     }
     .map-bar {
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 11px;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 12px;
     }
-    .map-summary-box {
-      display: flex; flex-direction: column; gap: 2px; min-width: 0;
-    }
-    .map-area-val {
-      font-size: 12px; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums;
-    }
-    .map-sub-note {
-      font-size: 10px; color: var(--muted);
-    }
+    .map-summary-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .map-area-val { font-size: 13px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+    .map-sub-note { font-size: 11px; font-weight: 700; color: var(--muted); }
 
-    /* カスタム地図ピン */
+    /* カスタム地図ピン（外周点＝丸 / 独立点＝角丸四角） */
     .pt-pin {
       background: #dc2626; color: #ffffff; border: 2px solid #ffffff; border-radius: 999px;
-      font-size: 11px; font-weight: 800; text-align: center; line-height: 22px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+      font-size: 12px; font-weight: 900; text-align: center; line-height: 24px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
     }
     .pt-pin.warn-1m { background: #d97706; }
     .pt-pin.over-2m { background: #7f1d1d; }
+    .pt-pin.single-pin {
+      background: #0f766e; border-radius: 6px;
+    }
+    .pt-pin.single-pin.warn-1m { background: #0f766e; border-color: #fde68a; }
+    .pt-pin.single-pin.over-2m { background: #115e59; border-color: #fecaca; }
 
     /* 一覧・出力タブ */
     .export-bar {
       display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 9px; padding: 8px 10px;
     }
     .export-btns { display: flex; gap: 5px; flex-wrap: wrap; }
     .btn-export {
-      font-size: 11px; font-weight: 800; padding: 6px 9px; border-radius: 6px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 800; padding: 7px 9px; min-height: 36px; border-radius: 7px; border: none; cursor: pointer;
     }
-    .btn-dxf { background: #7c3aed; color: #fff; }
+    .btn-dxf { background: #6d28d9; color: #fff; }
+    .btn-kml { background: #1d4ed8; color: #fff; }
+    .btn-obj { background: #c2410c; color: #fff; }
     .btn-csv { background: var(--success); color: #fff; }
-    .btn-zip { background: var(--accent); color: #fff; }
-    .btn-add { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
-    .btn-clear { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
+    .btn-zip { background: #020617; color: #fff; }
+    .btn-add { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #3b82f6; }
+    .btn-clear { background: #fee2e2; color: var(--danger); border: 1.5px solid #ef4444; }
 
     .record-list { display: flex; flex-direction: column; gap: 7px; padding-bottom: 14px; }
     .rec-item {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 8px;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 9px;
       display: flex; gap: 8px; align-items: flex-start;
     }
     .rec-thumb {
-      width: 64px; height: 64px; border-radius: 6px; object-fit: cover; background: #e2e8f0; flex-shrink: 0;
+      width: 66px; height: 66px; border-radius: 7px; object-fit: cover; background: #cbd5e1; flex-shrink: 0;
     }
-    .rec-body { flex: 1; min-width: 0; font-size: 11px; line-height: 1.42; }
-    .rec-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
-    .rec-title { font-size: 13px; font-weight: 800; color: var(--text); word-break: break-all; }
+    .rec-body { flex: 1; min-width: 0; font-size: 12px; line-height: 1.45; }
+    .rec-title-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px; }
+    .rec-title { font-size: 14px; font-weight: 900; color: var(--text); word-break: break-all; }
+    .badge-grp {
+      font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd;
+    }
+    .badge-single {
+      font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #ccfbf1; color: #115e59; border: 1px solid #5eead4;
+    }
     .next-dist-tag {
-      font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;
-      background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+      font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #e2e8f0; color: #0f172a; border: 1px solid #94a3b8;
     }
-    .rec-sub { color: var(--muted); font-variant-numeric: tabular-nums; }
-    .rec-actions { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
-    .order-btns { display: flex; gap: 3px; }
+    .rec-sub { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .rec-actions { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .order-btns { display: flex; gap: 4px; }
     .btn-mini {
-      font-size: 11px; font-weight: 800; padding: 4px 7px; border-radius: 5px;
-      border: 1px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer;
+      font-size: 12px; font-weight: 900; padding: 6px 9px; min-height: 34px; border-radius: 6px;
+      border: 1.5px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer;
     }
     .btn-mini:disabled { opacity: 0.35; cursor: not-allowed; }
 
-    /* モーダル（初回起動高さ設定・プロジェクト管理・測点追加） */
+    /* モーダル */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); z-index: 200;
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); z-index: 200;
       display: none; align-items: center; justify-content: center;
       padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom)) 14px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
       background: var(--surface); border-radius: 14px; width: 100%; max-width: 460px; max-height: 88dvh;
-      overflow-y: auto; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
-      display: flex; flex-direction: column; gap: 12px;
+      overflow-y: auto; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+      display: flex; flex-direction: column; gap: 11px;
     }
-    .modal-title { font-size: 16px; font-weight: 800; color: var(--text); margin: 0; }
-    .modal-desc { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 0; }
+    .modal-title { font-size: 17px; font-weight: 900; color: var(--text); margin: 0; }
+    .modal-desc { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.5; margin: 0; }
     .field-group { display: flex; flex-direction: column; gap: 5px; }
-    .field-label { font-size: 12px; font-weight: 800; color: var(--text); }
+    .field-label { font-size: 13px; font-weight: 800; color: var(--text); }
     .chip-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip {
-      font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 7px;
-      border: 1px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer;
+      font-size: 13px; font-weight: 800; padding: 8px 12px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: #f8fafc; color: var(--text); cursor: pointer;
     }
     .chip.active { background: #fef3c7; border-color: var(--primary); color: var(--primary-dark); }
     .form-input, .form-select {
-      width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
-      font-size: 16px; font-weight: 700; background: #f8fafc; color: var(--text); outline: none;
+      width: 100%; border: 1.5px solid var(--border); border-radius: 8px; padding: 9px 11px;
+      font-size: 16px; font-weight: 800; background: #f8fafc; color: var(--text); outline: none; min-height: 44px;
     }
-    .form-input:focus, .form-select:focus { border-color: var(--primary); background: #ffffff; }
+    .form-input:focus, .form-select:focus { border-color: #1d4ed8; background: #ffffff; }
     .btn-primary-full {
-      width: 100%; background: var(--primary); color: #ffffff; border: none; border-radius: 9px;
-      padding: 11px; font-size: 14px; font-weight: 800; cursor: pointer;
+      width: 100%; min-height: 48px; background: var(--primary); color: #ffffff; border: none; border-radius: 10px;
+      padding: 12px; font-size: 15px; font-weight: 900; cursor: pointer;
     }
     .btn-secondary-full {
-      width: 100%; background: #e2e8f0; color: var(--text); border: none; border-radius: 9px;
-      padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+      width: 100%; min-height: 44px; background: #e2e8f0; color: var(--text); border: none; border-radius: 10px;
+      padding: 10px; font-size: 14px; font-weight: 800; cursor: pointer;
     }
     .proj-list-box {
-      display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto;
-      border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #f8fafc;
+      display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto;
+      border: 1.5px solid var(--border); border-radius: 8px; padding: 6px; background: #f8fafc;
     }
     .proj-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; font-size: 12px;
+      background: #ffffff; border: 1.5px solid var(--border-soft); border-radius: 7px; padding: 6px 8px; font-size: 13px;
     }
-    .proj-row.current { border-color: #3b82f6; background: #eff6ff; }
+    .proj-row.current { border-color: #2563eb; background: #dbeafe; }
     .proj-name-btn {
-      flex: 1; text-align: left; border: none; background: transparent; font-size: 12px; font-weight: 800;
+      flex: 1; text-align: left; border: none; background: transparent; font-size: 13px; font-weight: 800;
       color: var(--text); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
-    /* ボトムナビ */
+    /* ボトムナビ（親指で押しやすい高さ確保） */
     nav {
-      flex-shrink: 0; background: var(--surface); border-top: 1px solid var(--border);
+      flex-shrink: 0; background: var(--surface); border-top: 2px solid var(--border);
       display: grid; grid-template-columns: repeat(3, 1fr);
       padding-bottom: var(--safe-bottom); z-index: 20;
     }
     .nav-btn {
-      border: none; background: transparent; padding: 9px 4px; font-size: 12px; font-weight: 800;
-      color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      border: none; background: transparent; padding: 11px 4px; min-height: 46px; font-size: 14px; font-weight: 900;
+      color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    .nav-btn.active { color: var(--primary-dark); background: #fffbeb; border-top: 2px solid var(--primary); }
+    .nav-btn.active { color: var(--primary-dark); background: #fef3c7; border-top: 3px solid var(--primary); }
 
     /* トースト */
     #toast {
-      position: fixed; top: calc(52px + var(--safe-top)); left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.94); color: #fff; font-size: 12px; font-weight: 700;
-      padding: 8px 14px; border-radius: 20px; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s;
-      max-width: 90vw; text-align: center;
+      position: fixed; top: calc(56px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+      background: rgba(2, 6, 23, 0.96); color: #fff; font-size: 13px; font-weight: 800;
+      padding: 9px 16px; border-radius: 20px; border: 1.5px solid rgba(255,255,255,0.3);
+      z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      max-width: 92vw; text-align: center;
     }
     #toast.show { opacity: 1; }
   </style>
@@ -340,7 +426,7 @@
     <div class="brand">
       <img src="./survey-app-icon.png" alt="Icon" class="brand-icon" onerror="this.style.display='none'" />
       <span class="brand-title">GeoSnap</span>
-      <button id="btnProjectBadge" class="proj-pill" type="button" title="プロジェクト切替">標準調査</button>
+      <button id="btnProjectBadge" class="proj-pill" type="button" title="プロジェクト切替">敷地調査_01</button>
     </div>
     <div class="header-actions">
       <button id="btnSensor" class="btn-sm" type="button">センサーON</button>
@@ -388,9 +474,9 @@
       <div class="card">
         <div class="card-header">
           <span id="coordCardHeader">ターゲット推定座標（第VI系）・地盤標高</span>
-          <div style="display:flex; gap:5px; align-items:center;">
-            <span id="heightStatusBadge" style="color:var(--primary-dark); cursor:pointer;">構え高: 1.20m</span>
-            <button id="btnRefreshElev" class="btn-sm" type="button">更新</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span id="heightStatusBadge" style="color:var(--primary-dark); font-weight:900; cursor:pointer;">構え高: 1.20m</span>
+            <button id="btnRefreshElev" class="btn-sm" style="min-height:30px; padding:3px 8px;" type="button">更新</button>
           </div>
         </div>
         <div class="grid-2">
@@ -400,7 +486,7 @@
           </div>
           <div class="metric">
             <div class="metric-label">緯度 / 経度 (WGS84)</div>
-            <div id="valCoord" class="metric-val" style="font-size:11px;">---, ---</div>
+            <div id="valCoord" class="metric-val" style="font-size:13px;">---, ---</div>
           </div>
         </div>
         <div class="grid-3">
@@ -410,25 +496,41 @@
           </div>
           <div class="metric">
             <div class="metric-label">傾きθ / 方位</div>
-            <div id="valTiltAz" class="metric-val" style="font-size:11px;">--° / ---</div>
+            <div id="valTiltAz" class="metric-val" style="font-size:13px;">--° / ---</div>
           </div>
-          <div class="metric">
+          <div id="metricDistBox" class="metric">
             <div class="metric-label">測定水平距離 d</div>
             <div id="valOffset" class="metric-val">0.00 m</div>
           </div>
         </div>
       </div>
 
-      <!-- 2m超過時の例外記録バー -->
-      <div id="overrideBar" class="override-bar">
-        <span>2.00m以上離れているため通常撮影を制限中</span>
-        <button id="btnForceCapture" class="btn-override" type="button">2.0m超過を了承して例外記録</button>
-      </div>
+      <!-- 下部親指操作ゾーン（グループ・種別・メモ・大型シャッター） -->
+      <div class="thumb-control-panel">
+        <div class="classify-row">
+          <div id="cameraGroupChips" class="group-scroll"></div>
+          <div class="mode-switch">
+            <button id="btnModePerim" class="mode-btn active-perim" type="button">外周点(P)</button>
+            <button id="btnModeSingle" class="mode-btn" type="button">独立点(S)</button>
+          </div>
+        </div>
 
-      <!-- 測点メモ・撮影 -->
-      <div class="action-row">
-        <input id="inputMemo" class="memo-input" type="text" placeholder="測点メモ（例: 敷地北西角 境界杭）" />
-        <button id="btnCapture" class="btn-shutter" type="button">撮影・記録</button>
+        <div id="singleTagsRow" class="single-tags-row"></div>
+
+        <!-- 2m超過時の例外記録バー -->
+        <div id="overrideBar" class="override-bar">
+          <span>2.00m以上離れているため通常撮影を制限中</span>
+          <button id="btnForceCapture" class="btn-override" type="button">2.0m超過を了承して例外記録</button>
+        </div>
+
+        <!-- 測点メモ＋クリアボタン -->
+        <div class="memo-wrap">
+          <input id="inputMemo" class="memo-input" type="text" placeholder="測点メモ（例: 敷地北西角 境界杭）" />
+          <button id="btnClearMemo" class="btn-clear-memo" type="button" title="メモを消去">×</button>
+        </div>
+
+        <!-- 大型シャッターボタン -->
+        <button id="btnCapture" class="btn-shutter" type="button">外周点 P1 を撮影・記録</button>
       </div>
     </section>
 
@@ -436,8 +538,8 @@
     <section id="pane-map" class="tab-pane">
       <div class="map-bar">
         <div class="map-summary-box">
-          <div id="mapAreaSummary" class="map-area-val">概算面積: ---（測点3点以上で参考表示）</div>
-          <div id="mapInfoText" class="map-sub-note">ピンをドラッグすると座標・標高・概算面積を再計算します</div>
+          <div id="mapAreaSummary" class="map-area-val">概算面積: ---（外周点3点以上で参考表示）</div>
+          <div id="mapInfoText" class="map-sub-note">最大ズーム22まで拡大可能・ピンをドラッグすると座標・標高・概算面積を再計算</div>
         </div>
         <button id="btnCenterMe" class="btn-sm" type="button">現在地へ</button>
       </div>
@@ -447,10 +549,12 @@
     <!-- タブ3: 一覧・出力 -->
     <section id="pane-list" class="tab-pane">
       <div class="export-bar">
-        <span id="recordCountLabel" style="font-size:12px; font-weight:800;">測点: 0点</span>
+        <span id="recordCountLabel" style="font-size:13px; font-weight:900;">外周:0 / 独立:0</span>
         <div class="export-btns">
           <button id="btnAddPoint" class="btn-export btn-add" type="button">＋測点追加</button>
-          <button id="btnExportDxf" class="btn-export btn-dxf" type="button">DXF図面</button>
+          <button id="btnExportDxf" class="btn-export btn-dxf" type="button">DXF</button>
+          <button id="btnExportKml" class="btn-export btn-kml" type="button">KML</button>
+          <button id="btnExportObj" class="btn-export btn-obj" type="button">OBJ</button>
           <button id="btnExportCsv" class="btn-export btn-csv" type="button">CSV</button>
           <button id="btnExportZip" class="btn-export btn-zip" type="button">ZIP一括</button>
           <button id="btnClearAll" class="btn-export btn-clear" type="button">全削除</button>
@@ -494,16 +598,16 @@
   </div>
 </div>
 
-<!-- プロジェクト管理・設定モーダル -->
+<!-- プロジェクト管理・グループ・初期設定モーダル -->
 <div id="settingsModal" class="modal-backdrop">
   <div class="modal-card">
-    <h2 class="modal-title">プロジェクト管理・初期設定</h2>
+    <h2 class="modal-title">プロジェクト・グループ・初期設定</h2>
 
     <div class="field-group">
       <span class="field-label">調査プロジェクトの切替・新規作成</span>
       <div id="projectListBox" class="proj-list-box"></div>
       <div style="display:flex; gap:6px;">
-        <input id="newProjectNameInput" class="form-input" style="font-size:14px; padding:7px 9px;" type="text" placeholder="新規プロジェクト名（例: 豊中市〇〇敷地）" />
+        <input id="newProjectNameInput" class="form-input" style="font-size:15px; padding:7px 9px;" type="text" placeholder="新規プロジェクト名（例: 豊中市〇〇敷地）" />
         <button id="btnCreateProject" class="btn-sm" style="background:#0284c7; color:#fff; border:none;" type="button">作成</button>
       </div>
     </div>
@@ -511,16 +615,28 @@
     <div class="field-group">
       <label class="field-label" for="renameProjectInput">現在のプロジェクト名を変更</label>
       <div style="display:flex; gap:6px;">
-        <input id="renameProjectInput" class="form-input" style="font-size:14px; padding:7px 9px;" type="text" />
+        <input id="renameProjectInput" class="form-input" style="font-size:15px; padding:7px 9px;" type="text" />
         <button id="btnRenameProject" class="btn-sm" type="button">変更</button>
       </div>
     </div>
 
-    <hr style="border:none; border-top:1px solid var(--border); width:100%; margin:2px 0;" />
+    <hr style="border:none; border-top:1.5px solid var(--border-soft); width:100%; margin:2px 0;" />
+
+    <!-- グループ管理（DXFレイヤ分け用） -->
+    <div class="field-group">
+      <span class="field-label">プロジェクト内グループ（DXFレイヤ / KMLフォルダ別）</span>
+      <div id="groupListBox" class="proj-list-box" style="max-height:140px;"></div>
+      <div style="display:flex; gap:6px;">
+        <input id="newGroupNameInput" class="form-input" style="font-size:15px; padding:7px 9px;" type="text" placeholder="追加グループ名（例: 道路・高低差）" />
+        <button id="btnAddGroup" class="btn-sm" style="background:#6d28d9; color:#fff; border:none;" type="button">追加</button>
+      </div>
+    </div>
+
+    <hr style="border:none; border-top:1.5px solid var(--border-soft); width:100%; margin:2px 0;" />
 
     <div class="field-group">
       <label class="field-label" for="settingsHeightInput">カメラを構える高さ [m]</label>
-      <p class="modal-desc" style="font-size:11px;">
+      <p class="modal-desc" style="font-size:12px;">
         地面（GL）から<b>カメラを構える高さ</b>を入力してください（例：腰〜胸あたりは 1.20m、目線は 1.50m）。
       </p>
       <div class="chip-group" id="settingsHeightChips">
@@ -545,18 +661,52 @@
   <div class="modal-card">
     <h2 class="modal-title">測点を追加（途中挿入・末尾追加）</h2>
     <p class="modal-desc">
-      既存の測点順の間に新しい測点を追加します。追加後、「地図」ボタンからピンをドラッグして正確な位置・標高へ微調整できます。
+      外周点または独立点を追加します。追加後、「地図」ボタンからピンをドラッグして正確な位置・標高へ微調整できます。
     </p>
+    <div class="field-group">
+      <label class="field-label" for="addPointTypeSelect">記録種別</label>
+      <select id="addPointTypeSelect" class="form-select">
+        <option value="perimeter">外周点（P：ポリゴン頂点）</option>
+        <option value="single">独立点（S：単発ポイント）</option>
+      </select>
+    </div>
+    <div id="addPointSingleTagGroup" class="field-group" style="display:none;">
+      <label class="field-label" for="addPointSingleTagSelect">独立点の種別</label>
+      <select id="addPointSingleTagSelect" class="form-select"></select>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="addPointGroupSelect">所属グループ（DXFレイヤ）</label>
+      <select id="addPointGroupSelect" class="form-select"></select>
+    </div>
     <div class="field-group">
       <label class="field-label" for="insertPosSelect">挿入する位置</label>
       <select id="insertPosSelect" class="form-select"></select>
     </div>
     <div class="field-group">
       <label class="field-label" for="addPointMemoInput">測点メモ</label>
-      <input id="addPointMemoInput" class="form-input" style="font-size:15px;" type="text" placeholder="例: 屈曲点・境界杭追加" />
+      <input id="addPointMemoInput" class="form-input" style="font-size:16px;" type="text" placeholder="例: 屈曲点・境界杭追加" />
     </div>
     <button id="btnConfirmAddPoint" class="btn-primary-full" type="button">測点を追加する</button>
     <button id="btnCancelAddPoint" class="btn-secondary-full" type="button">キャンセル</button>
+  </div>
+</div>
+
+<!-- Blender OBJ 出力オプションモーダル -->
+<div id="objExportModal" class="modal-backdrop">
+  <div class="modal-card">
+    <h2 class="modal-title">Blender用 OBJ出力設定</h2>
+    <p class="modal-desc">
+      メートル単位（1 unit = 1m、X=東・Y=北・Z=標高）で出力します。座標の原点配置を選択してください。
+    </p>
+    <button id="btnObjOffset" class="btn-primary-full" style="background:#c2410c;" type="button">
+      基準点オフセット（先頭測点を原点 0,0,0 に配置・推奨）
+    </button>
+    <button id="btnObjWorld" class="btn-secondary-full" type="button">
+      平面直角座標の実座標のまま出力（GIS/PLATEAU重ね合わせ用）
+    </button>
+    <button id="btnObjCancel" class="btn-secondary-full" style="background:transparent; color:var(--muted);" type="button">
+      キャンセル
+    </button>
   </div>
 </div>
 
@@ -568,6 +718,26 @@
   const WARN_TARGET_DIST = 1.00; // 1.00m以上で警告開始
   const MAX_TARGET_DIST = 2.00;  // 2.00m以上で原則撮影不可
   const SMOOTH_ALPHA = 0.22;
+  const MAP_MAX_ZOOM = 22;
+  const MAP_FOCUS_ZOOM = 21;
+
+  // 標準グループ定義（DXFレイヤ連携）
+  const DEFAULT_GROUPS = [
+    { id: "grp_site",     name: "敷地",   dxfLayer: "GRP_SITE",     builtin: true },
+    { id: "grp_surround", name: "周辺",   dxfLayer: "GRP_SURROUND", builtin: true },
+    { id: "grp_facility", name: "付帯物", dxfLayer: "GRP_FACILITY", builtin: true },
+    { id: "grp_other",    name: "その他", dxfLayer: "GRP_OTHER",    builtin: true }
+  ];
+
+  // 独立点の種別選択肢
+  const SINGLE_TAGS = [
+    "樹木",
+    "電柱",
+    "マンホール・桝",
+    "道路反対側",
+    "構造物・塀",
+    "その他"
+  ];
 
   // 日本測地系2011 平面直角座標系（第I系〜第XIX系）原点定義
   const JPR_ZONES = [
@@ -593,7 +763,6 @@
   ];
 
   // ガウス・クリューゲル投影（GRS80 / 国土地理院公式）
-  // 戻り値: { x: 北方向座標[m], y: 東方向座標[m] }
   function latLonToPlaneXY(latDeg, lonDeg, zoneId = 6) {
     if (latDeg == null || lonDeg == null || !Number.isFinite(latDeg) || !Number.isFinite(lonDeg)) {
       return { x: null, y: null };
@@ -673,10 +842,25 @@
     return { x, y };
   }
 
+  // DXFレイヤ名の安全なASCII変換
+  function makeDxfLayerName(name, fallbackIdx = 1) {
+    const cleaned = String(name || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "");
+    if (cleaned.length > 0) {
+      return `GRP_${cleaned.slice(0, 24)}`;
+    }
+    return `GRP_CUSTOM_${fallbackIdx}`;
+  }
+
   // 状態管理
   const state = {
     projects: [],
     currentProjectId: null,
+    activeGroupId: "grp_site",
+    activePointType: "perimeter", // "perimeter" | "single"
+    activeSingleTag: SINGLE_TAGS[0],
     deviceLat: null,
     deviceLon: null,
     acc: null,
@@ -698,9 +882,8 @@
     sensorActive: false,
     hasOrientationData: false,
     burnStamp: localStorage.getItem("geosnap_burn_stamp") !== "false",
-    records: [], // 撮影順（P1, P2, ... の昇順配列）
+    records: [],
     map: null,
-    tileLayers: null,
     markersLayer: null,
     polyLayer: null,
     meMarker: null,
@@ -733,10 +916,16 @@
     valCoord: document.getElementById("valCoord"),
     valElev: document.getElementById("valElev"),
     valTiltAz: document.getElementById("valTiltAz"),
+    metricDistBox: document.getElementById("metricDistBox"),
     valOffset: document.getElementById("valOffset"),
+    cameraGroupChips: document.getElementById("cameraGroupChips"),
+    btnModePerim: document.getElementById("btnModePerim"),
+    btnModeSingle: document.getElementById("btnModeSingle"),
+    singleTagsRow: document.getElementById("singleTagsRow"),
     overrideBar: document.getElementById("overrideBar"),
     btnForceCapture: document.getElementById("btnForceCapture"),
     inputMemo: document.getElementById("inputMemo"),
+    btnClearMemo: document.getElementById("btnClearMemo"),
     btnCapture: document.getElementById("btnCapture"),
     mapAreaSummary: document.getElementById("mapAreaSummary"),
     mapInfoText: document.getElementById("mapInfoText"),
@@ -745,10 +934,11 @@
     recordList: document.getElementById("recordList"),
     btnAddPoint: document.getElementById("btnAddPoint"),
     btnExportDxf: document.getElementById("btnExportDxf"),
+    btnExportKml: document.getElementById("btnExportKml"),
+    btnExportObj: document.getElementById("btnExportObj"),
     btnExportCsv: document.getElementById("btnExportCsv"),
     btnExportZip: document.getElementById("btnExportZip"),
     btnClearAll: document.getElementById("btnClearAll"),
-    // モーダル要素
     initHeightModal: document.getElementById("initHeightModal"),
     initHeightInput: document.getElementById("initHeightInput"),
     initZoneSelect: document.getElementById("initZoneSelect"),
@@ -759,14 +949,25 @@
     btnCreateProject: document.getElementById("btnCreateProject"),
     renameProjectInput: document.getElementById("renameProjectInput"),
     btnRenameProject: document.getElementById("btnRenameProject"),
+    groupListBox: document.getElementById("groupListBox"),
+    newGroupNameInput: document.getElementById("newGroupNameInput"),
+    btnAddGroup: document.getElementById("btnAddGroup"),
     settingsHeightInput: document.getElementById("settingsHeightInput"),
     settingsZoneSelect: document.getElementById("settingsZoneSelect"),
     btnSaveSettings: document.getElementById("btnSaveSettings"),
     addPointModal: document.getElementById("addPointModal"),
+    addPointTypeSelect: document.getElementById("addPointTypeSelect"),
+    addPointSingleTagGroup: document.getElementById("addPointSingleTagGroup"),
+    addPointSingleTagSelect: document.getElementById("addPointSingleTagSelect"),
+    addPointGroupSelect: document.getElementById("addPointGroupSelect"),
     insertPosSelect: document.getElementById("insertPosSelect"),
     addPointMemoInput: document.getElementById("addPointMemoInput"),
     btnConfirmAddPoint: document.getElementById("btnConfirmAddPoint"),
     btnCancelAddPoint: document.getElementById("btnCancelAddPoint"),
+    objExportModal: document.getElementById("objExportModal"),
+    btnObjOffset: document.getElementById("btnObjOffset"),
+    btnObjWorld: document.getElementById("btnObjWorld"),
+    btnObjCancel: document.getElementById("btnObjCancel"),
     canvas: document.getElementById("workCanvas"),
     toast: document.getElementById("toast")
   };
@@ -775,11 +976,26 @@
     el.toast.textContent = msg;
     el.toast.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2800);
+    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+  }
+
+  function ensureProjectGroups(proj) {
+    if (!proj.groups || !Array.isArray(proj.groups) || proj.groups.length === 0) {
+      proj.groups = DEFAULT_GROUPS.map(g => ({ ...g }));
+    }
+    return proj.groups;
   }
 
   function getCurrentProject() {
-    return state.projects.find(p => p.id === state.currentProjectId) || state.projects[0];
+    const p = state.projects.find(item => item.id === state.currentProjectId) || state.projects[0];
+    if (p) ensureProjectGroups(p);
+    return p;
+  }
+
+  function getGroupById(groupId) {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    return groups.find(g => g.id === groupId) || groups[0];
   }
 
   function saveProjectsMeta() {
@@ -794,6 +1010,7 @@
       const raw = localStorage.getItem("geosnap_projects_v2");
       const list = raw ? JSON.parse(raw) : [];
       if (Array.isArray(list) && list.length > 0) {
+        list.forEach(p => ensureProjectGroups(p));
         state.projects = list;
         const curId = localStorage.getItem("geosnap_current_project_v2");
         state.currentProjectId = list.some(p => p.id === curId) ? curId : list[0].id;
@@ -806,6 +1023,7 @@
       name: "敷地調査_01",
       baseHeight: 1.20,
       zoneId: 6,
+      groups: DEFAULT_GROUPS.map(g => ({ ...g })),
       createdAt: Date.now()
     };
     state.projects = [defaultProj];
@@ -888,15 +1106,71 @@
     } catch (_) {}
   }
 
-  // 座標系セレクトボックス初期化
   function populateZoneSelects() {
     [el.initZoneSelect, el.settingsZoneSelect].forEach(sel => {
       sel.innerHTML = JPR_ZONES.map(z => `<option value="${z.id}">${z.label}</option>`).join("");
       sel.value = "6";
     });
+    el.addPointSingleTagSelect.innerHTML = SINGLE_TAGS.map(t => `<option value="${t}">${t}</option>`).join("");
   }
 
-  // プロジェクト切替・UI同期
+  function getNextPointLabelText() {
+    const isSingle = state.activePointType === "single";
+    if (isSingle) {
+      const sCount = state.records.filter(r => r.pointType === "single").length;
+      return `独立点 S${sCount + 1} [${state.activeSingleTag}] を撮影・記録`;
+    }
+    const pCount = state.records.filter(r => r.pointType !== "single").length;
+    return `外周点 P${pCount + 1} を撮影・記録`;
+  }
+
+  // 撮影画面のグループチップ・種別UI描画
+  function renderClassifyControls() {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    if (!groups.some(g => g.id === state.activeGroupId)) {
+      state.activeGroupId = groups[0].id;
+    }
+
+    el.cameraGroupChips.innerHTML = groups.map(g => {
+      const active = g.id === state.activeGroupId ? "active" : "";
+      return `<button type="button" class="grp-chip ${active}" data-gid="${g.id}">${escapeHtml(g.name)}</button>`;
+    }).join("");
+
+    el.cameraGroupChips.querySelectorAll(".grp-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeGroupId = btn.dataset.gid;
+        renderClassifyControls();
+      });
+    });
+
+    const isSingle = state.activePointType === "single";
+    el.btnModePerim.className = `mode-btn ${!isSingle ? "active-perim" : ""}`;
+    el.btnModeSingle.className = `mode-btn ${isSingle ? "active-single" : ""}`;
+    el.singleTagsRow.classList.toggle("show", isSingle);
+    el.btnCapture.classList.toggle("single-mode", isSingle);
+
+    el.inputMemo.placeholder = isSingle
+      ? `独立点メモ（例: ${state.activeSingleTag}・番号札など）`
+      : "外周点メモ（例: 敷地北西角 境界杭）";
+
+    el.singleTagsRow.innerHTML = SINGLE_TAGS.map(tag => {
+      const active = tag === state.activeSingleTag ? "active" : "";
+      return `<button type="button" class="tag-chip ${active}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+    }).join("");
+
+    el.singleTagsRow.querySelectorAll(".tag-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeSingleTag = btn.dataset.tag;
+        renderClassifyControls();
+      });
+    });
+
+    if (!el.btnCapture.disabled) {
+      el.btnCapture.textContent = getNextPointLabelText();
+    }
+  }
+
   async function applyProjectToUI() {
     const proj = getCurrentProject();
     if (!proj) return;
@@ -907,18 +1181,37 @@
 
     state.records = await dbLoadProjectRecords(proj.id);
     renumberAndRecalcRecords();
+    renderClassifyControls();
     recalcTiltAndOffset();
     renderList();
     renderMapAll();
   }
 
-  // 測点連番（P1, P2, ...）と平面直角座標・参考距離の再計算
+  // 外周点(P1, P2...)と独立点(S1, S2...)の別系統採番＆平面直角座標再計算
   function renumberAndRecalcRecords() {
     const proj = getCurrentProject();
     const zoneId = proj ? Number(proj.zoneId) : 6;
+    const groups = ensureProjectGroups(proj);
+
+    let pCount = 0;
+    let sCount = 0;
+
     state.records.forEach((r, idx) => {
       r.seqNo = idx + 1;
-      r.pointId = `P${idx + 1}`;
+      if (r.pointType !== "single") {
+        r.pointType = "perimeter";
+        pCount += 1;
+        r.pointId = `P${pCount}`;
+      } else {
+        sCount += 1;
+        r.pointId = `S${sCount}`;
+        if (!r.singleTag) r.singleTag = "その他";
+      }
+
+      if (!r.groupId || !groups.some(g => g.id === r.groupId)) {
+        r.groupId = groups[0].id;
+      }
+
       if (r.lat != null && r.lon != null) {
         const xy = latLonToPlaneXY(r.lat, r.lon, zoneId);
         r.planeX = xy.x;
@@ -930,32 +1223,31 @@
     });
   }
 
-  // ポリゴン概算面積（㎡・坪）と周長（m）の簡易計算（平面直角座標上）
-  function calcPolygonStats(records) {
-    const valid = records.filter(r => r.planeX != null && r.planeY != null);
-    if (valid.length < 2) {
-      return { count: valid.length, perimeter: 0, areaSqm: null, areaTsubo: null };
+  // 外周点のみを対象とした概算面積（㎡・坪）と周長（m）の簡易計算
+  function calcPerimeterPolygonStats(records) {
+    const perim = records.filter(r => r.pointType !== "single" && r.planeX != null && r.planeY != null);
+    if (perim.length < 2) {
+      return { count: perim.length, perimeter: 0, areaSqm: null, areaTsubo: null };
     }
     let perimeter = 0;
-    for (let i = 0; i < valid.length; i++) {
-      const a = valid[i];
-      const b = valid[(i + 1) % valid.length];
-      if (valid.length === 2 && i === 1) break;
+    for (let i = 0; i < perim.length; i++) {
+      const a = perim[i];
+      const b = perim[(i + 1) % perim.length];
+      if (perim.length === 2 && i === 1) break;
       perimeter += Math.hypot(b.planeX - a.planeX, b.planeY - a.planeY);
     }
-    if (valid.length < 3) {
-      return { count: valid.length, perimeter, areaSqm: null, areaTsubo: null };
+    if (perim.length < 3) {
+      return { count: perim.length, perimeter, areaSqm: null, areaTsubo: null };
     }
-    // ガウスの面積公式（Shoelace formula）
     let sum = 0;
-    for (let i = 0; i < valid.length; i++) {
-      const a = valid[i];
-      const b = valid[(i + 1) % valid.length];
+    for (let i = 0; i < perim.length; i++) {
+      const a = perim[i];
+      const b = perim[(i + 1) % perim.length];
       sum += a.planeX * b.planeY - b.planeX * a.planeY;
     }
     const areaSqm = Math.abs(sum) / 2;
     const areaTsubo = areaSqm * 0.3025;
-    return { count: valid.length, perimeter, areaSqm, areaTsubo };
+    return { count: perim.length, perimeter, areaSqm, areaTsubo };
   }
 
   // カメラ初期化
@@ -1031,7 +1323,6 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // 立ち位置GPS＋方位角＋水平距離からターゲット（十字中央）の緯度経度を計算
   function computeTargetCoords(lat, lon, azimuthDeg, distMeters) {
     if (lat == null || lon == null) return { lat: null, lon: null };
     if (azimuthDeg == null || !Number.isFinite(distMeters) || distMeters <= 0.01) {
@@ -1121,7 +1412,6 @@
     );
   }
 
-  // 水平距離判定（1m警告開始 / 2m以上原則撮影不可）・UI更新
   function recalcTiltAndOffset() {
     const proj = getCurrentProject();
     const h = Math.max(0, Number(proj ? proj.baseHeight : 1.20) || 0);
@@ -1135,9 +1425,11 @@
       state.isOver2m = false;
       el.valTiltAz.textContent = `--° / ${azLabel}`;
       el.valOffset.textContent = "0.00 m";
+      el.metricDistBox.className = "metric";
+      el.valOffset.className = "metric-val";
       el.hudTiltDetail.textContent = `θ:--° / ${azLabel} / 距離:0.00m`;
       el.btnCapture.disabled = false;
-      el.btnCapture.textContent = "撮影・記録";
+      el.btnCapture.textContent = getNextPointLabelText();
       el.overrideBar.classList.remove("show");
       refreshTargetCoordinateDisplay();
       return;
@@ -1150,8 +1442,8 @@
       el.valTiltAz.textContent = `上向き / ${azLabel}`;
       el.valOffset.textContent = "--- m";
       el.hudTiltDetail.textContent = `カメラが水平以上です（地面に向けてください）`;
-      el.valOffset.classList.remove("warn-1m-text");
-      el.valOffset.classList.add("warn-text");
+      el.metricDistBox.className = "metric dist-over";
+      el.valOffset.className = "metric-val warn-text";
       el.alertStrip.className = "alert-strip over-2m";
       el.alertStrip.textContent = "2.0m限界超過（カメラが水平以上です：下向きにしてください）";
       el.reticleBox.classList.remove("ok", "warn-range");
@@ -1160,7 +1452,7 @@
       el.tiltPill.classList.add("warn");
       el.tiltPill.textContent = "2.0m超過 (撮影不可)";
       el.btnCapture.disabled = true;
-      el.btnCapture.textContent = "2m超過・不可";
+      el.btnCapture.textContent = "2.0m超過のため通常撮影不可";
       el.overrideBar.classList.add("show");
       return;
     }
@@ -1179,37 +1471,40 @@
     el.valOffset.textContent = `${offset.toFixed(2)} m`;
     el.hudTiltDetail.textContent = `θ:${total.toFixed(1)}° / ${azLabel} / 距離:${offset.toFixed(2)}m`;
 
-    el.valOffset.classList.toggle("warn-1m-text", warn1m);
-    el.valOffset.classList.toggle("warn-text", over2m);
-
     el.reticleBox.classList.remove("ok", "warn-range", "over-limit");
     el.tiltPill.classList.remove("ok", "tilted", "warn");
 
     if (over2m) {
+      el.metricDistBox.className = "metric dist-over";
+      el.valOffset.className = "metric-val warn-text";
       el.reticleBox.classList.add("over-limit");
       el.tiltPill.classList.add("warn");
       el.tiltPill.textContent = `2.0m超過 ${offset.toFixed(2)}m`;
       el.alertStrip.className = "alert-strip over-2m";
       el.alertStrip.textContent = `2.0m限界超過（現在 ${offset.toFixed(2)}m：原則撮影不可・近づいてください）`;
       el.btnCapture.disabled = true;
-      el.btnCapture.textContent = "2m超過・不可";
+      el.btnCapture.textContent = `2.0m超過（${offset.toFixed(2)}m）通常撮影不可`;
       el.overrideBar.classList.add("show");
     } else if (warn1m) {
+      el.metricDistBox.className = "metric dist-warn";
+      el.valOffset.className = "metric-val warn-1m-text";
       el.reticleBox.classList.add("warn-range");
       el.tiltPill.classList.add("tilted");
       el.tiltPill.textContent = `1.0m超過 注意 ${offset.toFixed(2)}m`;
       el.alertStrip.className = "alert-strip warn-1m";
-      el.alertStrip.textContent = `1.0m超過：傾きによる誤差注意（現在 ${offset.toFixed(2)}m / 上限 2.00m）`;
+      el.alertStrip.textContent = `1.0m超過：傾き誤差注意（現在 ${offset.toFixed(2)}m / 上限 2.00m）`;
       el.btnCapture.disabled = false;
-      el.btnCapture.textContent = "撮影・記録";
+      el.btnCapture.textContent = getNextPointLabelText();
       el.overrideBar.classList.remove("show");
     } else {
+      el.metricDistBox.className = "metric dist-ok";
+      el.valOffset.className = "metric-val ok-text";
       el.reticleBox.classList.add("ok");
       el.tiltPill.classList.add("ok");
-      el.tiltPill.textContent = `良好 ${offset.toFixed(2)}m (<1.0m)`;
+      el.tiltPill.textContent = `良好 ${offset.toFixed(2)}m (1.0m未満)`;
       el.alertStrip.className = "alert-strip";
       el.btnCapture.disabled = false;
-      el.btnCapture.textContent = "撮影・記録";
+      el.btnCapture.textContent = getNextPointLabelText();
       el.overrideBar.classList.remove("show");
     }
 
@@ -1350,7 +1645,7 @@
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   }
 
-  // 撮影・ターゲット座標確定・標高再取得・保存
+  // 撮影・記録
   async function saveImageSourceToRecord(sourceEl, srcW, srcH, snapOverride = null, allowOverLimit = false) {
     if (state.isCapturing) return;
 
@@ -1375,8 +1670,12 @@
 
     try {
       const now = Date.now();
-      const pointNo = state.records.length + 1;
-      const pointId = `P${pointNo}`;
+      const pointType = state.activePointType === "single" ? "single" : "perimeter";
+      const singleTag = pointType === "single" ? state.activeSingleTag : "";
+      const grp = getGroupById(state.activeGroupId);
+
+      const sameTypeCount = state.records.filter(r => (pointType === "single" ? r.pointType === "single" : r.pointType !== "single")).length;
+      const pointId = `${pointType === "single" ? "S" : "P"}${sameTypeCount + 1}`;
       const memo = el.inputMemo.value.trim();
 
       const devLat = state.deviceLat;
@@ -1447,12 +1746,16 @@
       const distStr = `${distValStr} [${statusLabel}]`;
       const dtStr = formatDateTime(now);
 
+      const typeDisp = pointType === "single" ? `独立点[${singleTag}]` : "外周点";
+      const ptTitle = memo ? `${pointId} (${memo})` : pointId;
+
       if (state.burnStamp) {
-        const boxW = Math.max(310, Math.round(cw * 0.64));
+        const boxW = Math.max(320, Math.round(cw * 0.66));
         const fontSize = Math.max(13, Math.round(cw * 0.020));
         const lineH = Math.round(fontSize * 1.42);
         const lines = [
-          `案件: ${proj ? proj.name : ""} / 測点: ${memo ? `${pointId} (${memo})` : pointId}`,
+          `案件: ${proj ? proj.name : ""} / グループ: ${grp.name}`,
+          `測点: ${ptTitle} [${typeDisp}]`,
           `日時: ${dtStr}`,
           `平面座標: ${xyStr}`,
           `地盤標高: ${elevStr} [${recElevSource}]`,
@@ -1466,7 +1769,7 @@
 
         ctx.fillStyle = "rgba(12, 36, 26, 0.88)";
         ctx.fillRect(x, y, boxW, boxH);
-        ctx.strokeStyle = over2m ? "#ef4444" : (warn1m ? "#f59e0b" : "rgba(255, 255, 255, 0.85)");
+        ctx.strokeStyle = over2m ? "#ef4444" : (warn1m ? "#f59e0b" : (pointType === "single" ? "#2dd4bf" : "rgba(255, 255, 255, 0.85)"));
         ctx.lineWidth = Math.max(2, Math.round(cw * 0.0025));
         ctx.strokeRect(x, y, boxW, boxH);
 
@@ -1481,9 +1784,12 @@
       const fileName = `${pointId}_${formatFileStamp(now)}.jpg`;
 
       const record = {
-        id: `${now}_${pointNo}`,
-        seqNo: pointNo,
+        id: `${now}_${state.records.length + 1}`,
+        seqNo: state.records.length + 1,
         pointId,
+        pointType,
+        singleTag,
+        groupId: grp.id,
         memo,
         createdAt: now,
         dateTime: dtStr,
@@ -1508,19 +1814,21 @@
         imageDataUrl
       };
 
-      state.records.push(record); // 撮影順に末尾へ追加
+      state.records.push(record);
       renumberAndRecalcRecords();
       const savedToDb = await dbSaveProjectRecords(proj.id, state.records);
       el.inputMemo.value = "";
+      renderClassifyControls();
       renderList();
       renderMapAll();
 
+      const tagNote = pointType === "single" ? ` [${singleTag}]` : "";
       if (over2m) {
-        showToast(`${record.pointId} を「2.0m超過（参考値）」として記録しました`);
+        showToast(`${record.pointId}${tagNote} を「2.0m超過（参考値）」として記録しました`);
       } else if (warn1m) {
-        showToast(`${record.pointId} を記録しました（1.0m超過・注意）`);
+        showToast(`${record.pointId}${tagNote} を記録しました（1.0m超過・注意）`);
       } else {
-        showToast(savedToDb ? `${record.pointId} を記録しました` : `${record.pointId} を記録しました（一時保存）`);
+        showToast(savedToDb ? `${record.pointId}${tagNote}（${grp.name}）を記録しました` : `${record.pointId} を記録しました`);
       }
     } catch (err) {
       showToast(`記録エラー: ${err && err.message ? err.message : "処理に失敗しました"}`);
@@ -1539,39 +1847,53 @@
     }
   }
 
-  // 簡易距離・面積サマリー更新
+  // 簡易距離・面積サマリー更新（外周点のみ対象）
   function updateAreaSummaryUI() {
-    const stats = calcPolygonStats(state.records);
+    const stats = calcPerimeterPolygonStats(state.records);
     if (stats.count < 2) {
-      el.mapAreaSummary.textContent = "概算面積: ---（測点3点以上で参考表示）";
+      el.mapAreaSummary.textContent = "概算面積: ---（外周点3点以上で参考表示）";
     } else if (stats.count === 2) {
-      el.mapAreaSummary.textContent = `2点間距離(参考): 約 ${stats.perimeter.toFixed(2)} m`;
+      el.mapAreaSummary.textContent = `外周2点間距離(参考): 約 ${stats.perimeter.toFixed(2)} m`;
     } else {
-      el.mapAreaSummary.textContent = `概算面積(参考): 約 ${stats.areaSqm.toFixed(2)} ㎡ (${stats.areaTsubo.toFixed(1)} 坪) / 周長: 約 ${stats.perimeter.toFixed(1)} m`;
+      el.mapAreaSummary.textContent = `外周概算面積(参考): 約 ${stats.areaSqm.toFixed(2)} ㎡ (${stats.areaTsubo.toFixed(1)} 坪) / 周長: 約 ${stats.perimeter.toFixed(1)} m`;
     }
   }
 
-  // 一覧描画（撮影順 P1, P2, ... ＋ 次の測点までの簡易距離表示 ＋ 入替・削除）
+  // 一覧描画
   function renderList() {
     renumberAndRecalcRecords();
     updateAreaSummaryUI();
-    el.recordCountLabel.textContent = `測点: ${state.records.length}点`;
+    const pCnt = state.records.filter(r => r.pointType !== "single").length;
+    const sCnt = state.records.filter(r => r.pointType === "single").length;
+    el.recordCountLabel.textContent = `外周:${pCnt} / 独立:${sCnt}`;
 
     if (state.records.length === 0) {
-      el.recordList.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:12px; padding:24px;">まだ測点がありません。「観測・撮影」タブまたは「＋測点追加」から記録してください。</div>`;
+      el.recordList.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px; font-weight:700; padding:24px;">まだ測点がありません。「観測・撮影」タブまたは「＋測点追加」から記録してください。</div>`;
       return;
     }
 
+    const perimList = state.records.filter(r => r.pointType !== "single");
+
     el.recordList.innerHTML = state.records.map((r, idx) => {
-      const nextRec = state.records.length >= 2 ? state.records[(idx + 1) % state.records.length] : null;
+      const grp = getGroupById(r.groupId);
+      const isSingle = r.pointType === "single";
+
       let nextDistHtml = "";
-      if (nextRec && r.planeX != null && r.planeY != null && nextRec.planeX != null && nextRec.planeY != null) {
-        if (!(state.records.length === 2 && idx === 1)) {
-          const dist = Math.hypot(nextRec.planeX - r.planeX, nextRec.planeY - r.planeY);
-          const closeTag = (idx === state.records.length - 1 && state.records.length >= 3) ? "(閉合)" : "";
-          nextDistHtml = `<span class="next-dist-tag">→ ${nextRec.pointId}${closeTag}: 約 ${dist.toFixed(2)} m</span>`;
+      if (!isSingle && perimList.length >= 2) {
+        const pIdx = perimList.findIndex(item => item.id === r.id);
+        if (pIdx !== -1 && !(perimList.length === 2 && pIdx === 1)) {
+          const nextRec = perimList[(pIdx + 1) % perimList.length];
+          if (r.planeX != null && r.planeY != null && nextRec.planeX != null && nextRec.planeY != null) {
+            const dist = Math.hypot(nextRec.planeX - r.planeX, nextRec.planeY - r.planeY);
+            const closeTag = (pIdx === perimList.length - 1 && perimList.length >= 3) ? "(閉合)" : "";
+            nextDistHtml = `<span class="next-dist-tag">→ ${nextRec.pointId}${closeTag}: 約 ${dist.toFixed(2)} m</span>`;
+          }
         }
       }
+
+      const typeBadgeHtml = isSingle
+        ? `<span class="badge-single">独立点[${escapeHtml(r.singleTag || "その他")}]</span>`
+        : "";
 
       const hVal = r.baseHeight != null ? Number(r.baseHeight).toFixed(2) : "1.20";
       const tiltVal = r.tiltTotal != null ? `${Number(r.tiltTotal).toFixed(1)}°` : "手動追加";
@@ -1579,9 +1901,9 @@
       const offVal = r.horizOffset != null ? `${Number(r.horizOffset).toFixed(2)}m` : "-";
       let statusBadge = "";
       if (r.overLimit) {
-        statusBadge = `<span style="color:var(--danger); font-weight:800;"> [2.0m超過(参考値)]</span>`;
+        statusBadge = `<span style="color:var(--danger); font-weight:900;"> [2.0m超過(参考値)]</span>`;
       } else if (r.warn1m) {
-        statusBadge = `<span style="color:var(--primary-dark); font-weight:800;"> [1.0m超過(注意)]</span>`;
+        statusBadge = `<span style="color:var(--primary-dark); font-weight:900;"> [1.0m超過(注意)]</span>`;
       }
       const elevVal = r.elev != null ? `${Number(r.elev).toFixed(2)}m` : "未取得";
       const xyVal = (r.planeX != null && r.planeY != null)
@@ -1590,7 +1912,7 @@
 
       const thumbHtml = r.imageDataUrl
         ? `<img src="${r.imageDataUrl}" class="rec-thumb" alt="${r.pointId}" />`
-        : `<div class="rec-thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#475569;">${r.pointId}<br>追加点</div>`;
+        : `<div class="rec-thumb" style="display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#1e293b;text-align:center;">${r.pointId}<br>追加点</div>`;
 
       return `
         <div class="rec-item">
@@ -1598,6 +1920,8 @@
           <div class="rec-body">
             <div class="rec-title-row">
               <span class="rec-title">${escapeHtml(r.pointId)}${r.memo ? ` ：${escapeHtml(r.memo)}` : ""}</span>
+              <span class="badge-grp">${escapeHtml(grp.name)}</span>
+              ${typeBadgeHtml}
               ${nextDistHtml}
             </div>
             <div class="rec-sub">平面座標: <b>${xyVal}</b></div>
@@ -1610,7 +1934,7 @@
               <button class="btn-mini" type="button" ${idx === state.records.length - 1 ? "disabled" : ""} onclick="window._moveRec(${idx}, 1)">↓</button>
             </div>
             <button class="btn-sm" type="button" onclick="window._jumpMap('${r.id}')">地図</button>
-            <button class="btn-sm" style="color:var(--danger);" type="button" onclick="window._delRec('${r.id}')">削除</button>
+            <button class="btn-sm" style="color:var(--danger); border-color:#ef4444;" type="button" onclick="window._delRec('${r.id}')">削除</button>
           </div>
         </div>
       `;
@@ -1621,7 +1945,6 @@
     return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
   }
 
-  // 順番入替・削除
   window._moveRec = async (idx, delta) => {
     const targetIdx = idx + delta;
     if (targetIdx < 0 || targetIdx >= state.records.length) return;
@@ -1631,6 +1954,7 @@
     renumberAndRecalcRecords();
     const proj = getCurrentProject();
     if (proj) await dbSaveProjectRecords(proj.id, state.records);
+    renderClassifyControls();
     renderList();
     renderMapAll();
     showToast(`順番を入れ替えました（${state.records[targetIdx].pointId}）`);
@@ -1642,6 +1966,7 @@
     renumberAndRecalcRecords();
     const proj = getCurrentProject();
     if (proj) await dbSaveProjectRecords(proj.id, state.records);
+    renderClassifyControls();
     renderList();
     renderMapAll();
     showToast("測点を削除しました");
@@ -1651,11 +1976,16 @@
     const rec = state.records.find(r => r.id === id);
     switchTab("map");
     if (rec && rec.lat != null && rec.lon != null && state.map) {
-      state.map.setView([rec.lat, rec.lon], 19);
+      setTimeout(() => {
+        if (state.map) {
+          state.map.invalidateSize();
+          state.map.setView([rec.lat, rec.lon], MAP_FOCUS_ZOOM);
+        }
+      }, 100);
     }
   };
 
-  // 地図初期化・マーカー＆ポリゴン結線描画
+  // 地図初期化（最大ズーム 22 対応）
   function initMap() {
     if (state.map || typeof L === "undefined") return;
     const firstValid = state.records.find(r => r.lat != null && r.lon != null);
@@ -1664,18 +1994,19 @@
 
     const stdLayer = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
       attribution: "国土地理院 標準地図",
-      maxZoom: 20,
+      maxZoom: MAP_MAX_ZOOM,
       maxNativeZoom: 18
     });
     const photoLayer = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {
       attribution: "国土地理院 航空写真",
-      maxZoom: 20,
+      maxZoom: MAP_MAX_ZOOM,
       maxNativeZoom: 18
     });
 
     state.map = L.map("mapContainer", {
       center: [initLat, initLon],
-      zoom: 19,
+      zoom: MAP_FOCUS_ZOOM,
+      maxZoom: MAP_MAX_ZOOM,
       layers: [stdLayer]
     });
     L.control.layers({ "標準地図": stdLayer, "航空写真": photoLayer }, null, { position: "topright" }).addTo(state.map);
@@ -1690,7 +2021,7 @@
     if (!state.map || state.deviceLat == null || state.deviceLon == null) return;
     if (!state.meMarker) {
       state.meMarker = L.circleMarker([state.deviceLat, state.deviceLon], {
-        radius: 6, color: "#0284c7", fillColor: "#38bdf8", fillOpacity: 0.9, weight: 2
+        radius: 7, color: "#0369a1", fillColor: "#38bdf8", fillOpacity: 0.95, weight: 2.5
       }).addTo(state.map).bindTooltip("現在地（端末）");
     } else {
       state.meMarker.setLatLng([state.deviceLat, state.deviceLon]);
@@ -1703,21 +2034,33 @@
     state.markersLayer.clearLayers();
     state.polyLayer.clearLayers();
 
-    const validLatLngs = [];
+    const perimLatLngs = [];
+
     state.records.forEach(r => {
       if (r.lat == null || r.lon == null) return;
-      validLatLngs.push([r.lat, r.lon]);
+      const grp = getGroupById(r.groupId);
+      const isSingle = r.pointType === "single";
 
-      const cls = r.overLimit ? "pt-pin over-2m" : (r.warn1m ? "pt-pin warn-1m" : "pt-pin");
+      if (!isSingle) {
+        perimLatLngs.push([r.lat, r.lon]);
+      }
+
+      const cls = [
+        "pt-pin",
+        isSingle ? "single-pin" : "",
+        r.overLimit ? "over-2m" : (r.warn1m ? "warn-1m" : "")
+      ].filter(Boolean).join(" ");
+
       const icon = L.divIcon({
         className: cls,
         html: escapeHtml(r.pointId),
-        iconSize: [30, 26],
-        iconAnchor: [15, 13]
+        iconSize: [32, 28],
+        iconAnchor: [16, 14]
       });
 
       const m = L.marker([r.lat, r.lon], { draggable: true, icon }).addTo(state.markersLayer);
-      const label = `<b>${r.pointId}</b>${r.memo ? ` (${escapeHtml(r.memo)})` : ""}<br>X:${r.planeX != null ? r.planeX.toFixed(2) : "-"} / Y:${r.planeY != null ? r.planeY.toFixed(2) : "-"}<br>標高: ${r.elev != null ? r.elev.toFixed(2) + "m" : "未取得"}`;
+      const typeInfo = isSingle ? `独立点[${escapeHtml(r.singleTag || "その他")}]` : "外周点";
+      const label = `<b>${r.pointId}</b> (${escapeHtml(grp.name)} / ${typeInfo})${r.memo ? `<br>${escapeHtml(r.memo)}` : ""}<br>X:${r.planeX != null ? r.planeX.toFixed(2) : "-"} / Y:${r.planeY != null ? r.planeY.toFixed(2) : "-"}<br>標高: ${r.elev != null ? r.elev.toFixed(2) + "m" : "未取得"}`;
       m.bindPopup(label);
 
       m.on("dragend", async (ev) => {
@@ -1734,29 +2077,30 @@
         renderList();
         renderMapAll();
         el.mapInfoText.textContent = `${r.pointId} 更新完了: 標高 ${r.elev != null ? r.elev.toFixed(2) + "m" : "未取得"}`;
-        showToast(`${r.pointId} の座標・標高・概算面積を更新しました`);
+        showToast(`${r.pointId} の座標・標高を更新しました`);
       });
     });
 
-    if (validLatLngs.length >= 2) {
-      L.polyline(validLatLngs, { color: "#d97706", weight: 3 }).addTo(state.polyLayer);
+    if (perimLatLngs.length >= 2) {
+      L.polyline(perimLatLngs, { color: "#d97706", weight: 3.5 }).addTo(state.polyLayer);
     }
-    if (validLatLngs.length >= 3) {
-      L.polyline([validLatLngs[validLatLngs.length - 1], validLatLngs[0]], {
-        color: "#0284c7", weight: 2.5, dashArray: "6, 6"
+    if (perimLatLngs.length >= 3) {
+      L.polyline([perimLatLngs[perimLatLngs.length - 1], perimLatLngs[0]], {
+        color: "#0284c7", weight: 3, dashArray: "6, 6"
       }).addTo(state.polyLayer);
     }
   }
 
-  // DXF図面生成（R12 AC1009互換・平面直角座標 1:1 [m]・方位記号・スケールバー・座標リスト表）
+  // 1. DXF図面生成（グループ別レイヤ・R12互換・実寸1:1[m]・方位・スケール・座標リスト表）
   function buildDxfText() {
     const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
     const zObj = JPR_ZONES.find(z => z.id === Number(proj ? proj.zoneId : 6)) || JPR_ZONES[5];
     const valid = state.records.filter(r => r.planeX != null && r.planeY != null);
 
-    // CAD画面上では X軸=東(planeY), Y軸=北(planeX) にマッピング（上が真北）
     const pts = valid.map(r => ({
       rec: r,
+      grp: getGroupById(r.groupId),
       cx: r.planeY,
       cy: r.planeX
     }));
@@ -1771,32 +2115,36 @@
     const w = Math.max(2, maxX - minX);
     const h = Math.max(2, maxY - minY);
     const span = Math.max(w, h, 8);
-    const th = Math.max(0.22, Number((span * 0.022).toFixed(3))); // 文字高さ
+    const th = Math.max(0.22, Number((span * 0.022).toFixed(3)));
 
     const out = [];
     const add = (code, val) => { out.push(String(code), String(val)); };
 
-    // HEADER
     add(0, "SECTION");
     add(2, "HEADER");
     add(9, "$ACADVER"); add(1, "AC1009");
-    add(9, "$INSUNITS"); add(70, 6); // 6 = Meters
+    add(9, "$INSUNITS"); add(70, 6);
     add(0, "ENDSEC");
 
-    // TABLES (LAYERS)
-    const layers = [
-      { name: "SITE_BOUNDARY", color: 1 }, // 赤
-      { name: "SURVEY_POINTS", color: 3 }, // 緑
-      { name: "NORTH_ARROW",   color: 5 }, // 青
-      { name: "SCALE_BAR",     color: 7 }, // 白/黒
-      { name: "COORD_TABLE",   color: 7 }  // 白/黒
+    const grpColors = [1, 3, 4, 2, 6, 5];
+    const groupLayers = groups.map((g, i) => ({
+      id: g.id,
+      name: g.dxfLayer || makeDxfLayerName(g.name, i + 1),
+      color: grpColors[i % grpColors.length]
+    }));
+    const utilLayers = [
+      { name: "NORTH_ARROW", color: 5 },
+      { name: "SCALE_BAR",   color: 7 },
+      { name: "COORD_TABLE", color: 7 }
     ];
+    const allLayers = [...groupLayers, ...utilLayers];
+
     add(0, "SECTION");
     add(2, "TABLES");
     add(0, "TABLE");
     add(2, "LAYER");
-    add(70, layers.length);
-    layers.forEach(ly => {
+    add(70, allLayers.length);
+    allLayers.forEach(ly => {
       add(0, "LAYER");
       add(2, ly.name);
       add(70, 0);
@@ -1806,7 +2154,6 @@
     add(0, "ENDTAB");
     add(0, "ENDSEC");
 
-    // ENTITIES
     add(0, "SECTION");
     add(2, "ENTITIES");
 
@@ -1835,27 +2182,39 @@
       add(1, safe);
     }
 
-    // 1. SITE_BOUNDARY: 測点順の敷地外周線（閉合）
-    if (pts.length >= 2) {
-      for (let i = 0; i < pts.length; i++) {
-        if (pts.length === 2 && i === 1) break;
-        const pA = pts[i];
-        const pB = pts[(i + 1) % pts.length];
-        dxfLine("SITE_BOUNDARY", pA.cx, pA.cy, pB.cx, pB.cy);
-      }
-    }
+    groups.forEach((grp, gIdx) => {
+      const layerName = grp.dxfLayer || makeDxfLayerName(grp.name, gIdx + 1);
+      const grpPts = pts.filter(p => p.grp.id === grp.id);
+      const grpPerim = grpPts.filter(p => p.rec.pointType !== "single");
 
-    // 2. SURVEY_POINTS: 測点マーカー・測点番号・標高・メモ
-    pts.forEach(({ rec, cx, cy }) => {
-      dxfPoint("SURVEY_POINTS", cx, cy, rec.elev || 0);
-      dxfCircle("SURVEY_POINTS", cx, cy, th * 0.45);
-      const zTxt = rec.elev != null ? ` Z=${rec.elev.toFixed(2)}m` : "";
-      const warnTxt = rec.overLimit ? " [2.0m超過(参考値)]" : (rec.warn1m ? " [1.0m注意]" : "");
-      const memoTxt = rec.memo ? ` ${rec.memo}` : "";
-      dxfText("SURVEY_POINTS", cx + th * 0.65, cy + th * 0.2, th * 0.95, `${rec.pointId}${zTxt}${warnTxt}${memoTxt}`);
+      if (grpPerim.length >= 2) {
+        for (let i = 0; i < grpPerim.length; i++) {
+          if (grpPerim.length === 2 && i === 1) break;
+          const pA = grpPerim[i];
+          const pB = grpPerim[(i + 1) % grpPerim.length];
+          dxfLine(layerName, pA.cx, pA.cy, pB.cx, pB.cy);
+        }
+      }
+
+      grpPts.forEach(({ rec, cx, cy }) => {
+        dxfPoint(layerName, cx, cy, rec.elev || 0);
+        const rMark = th * 0.45;
+        if (rec.pointType === "single") {
+          dxfLine(layerName, cx, cy + rMark, cx + rMark, cy);
+          dxfLine(layerName, cx + rMark, cy, cx, cy - rMark);
+          dxfLine(layerName, cx, cy - rMark, cx - rMark, cy);
+          dxfLine(layerName, cx - rMark, cy, cx, cy + rMark);
+        } else {
+          dxfCircle(layerName, cx, cy, rMark);
+        }
+        const tagTxt = rec.pointType === "single" ? ` [${rec.singleTag || "独立点"}]` : "";
+        const zTxt = rec.elev != null ? ` Z=${rec.elev.toFixed(2)}m` : "";
+        const warnTxt = rec.overLimit ? " [2.0m超過(参考値)]" : (rec.warn1m ? " [1.0m注意]" : "");
+        const memoTxt = rec.memo ? ` ${rec.memo}` : "";
+        dxfText(layerName, cx + th * 0.65, cy + th * 0.2, th * 0.95, `${rec.pointId}${tagTxt}${zTxt}${warnTxt}${memoTxt}`);
+      });
     });
 
-    // 3. NORTH_ARROW: 方位記号（真北 = +Y方向）
     const naX = maxX + span * 0.16;
     const naBaseY = maxY - span * 0.18;
     const naLen = span * 0.16;
@@ -1865,7 +2224,6 @@
     dxfLine("NORTH_ARROW", naX, naTopY, naX + naLen * 0.16, naTopY - naLen * 0.25);
     dxfText("NORTH_ARROW", naX - th * 0.4, naTopY + th * 0.4, th * 1.2, "N");
 
-    // 4. SCALE_BAR: 尺度バー
     const niceSteps = [1, 2, 5, 10, 20, 50, 100];
     const targetBar = span * 0.35;
     const barLen = niceSteps.reduce((prev, curr) => Math.abs(curr - targetBar) < Math.abs(prev - targetBar) ? curr : prev, 5);
@@ -1879,28 +2237,28 @@
     dxfLine("SCALE_BAR", sbX, sbY, sbX, sbY + barH);
     dxfLine("SCALE_BAR", sbX + halfBar, sbY, sbX + halfBar, sbY + barH);
     dxfLine("SCALE_BAR", sbX + barLen, sbY, sbX + barLen, sbY + barH);
-    // 左半分ハッチ風斜線
     dxfLine("SCALE_BAR", sbX, sbY, sbX + halfBar, sbY + barH);
     dxfText("SCALE_BAR", sbX, sbY - th * 1.15, th * 0.85, "0");
     dxfText("SCALE_BAR", sbX + halfBar - th * 0.5, sbY - th * 1.15, th * 0.85, `${halfBar}m`);
     dxfText("SCALE_BAR", sbX + barLen - th * 0.5, sbY - th * 1.15, th * 0.85, `${barLen}m`);
     dxfText("SCALE_BAR", sbX, sbY + barH + th * 0.45, th * 0.85, `SCALE 1:1 (UNIT: m) / JPR ZONE ${zObj.roman}`);
 
-    // 5. COORD_TABLE: 座標リスト表（敷地の右側余白）
     const tblX = maxX + span * 0.32;
-    let tblY = maxY;
+    const tblY = maxY;
     const rowH = th * 1.75;
-    const colWidths = [th * 4.5, th * 11.5, th * 11.5, th * 8.0, th * 18.0];
+    const colWidths = [th * 4.5, th * 8.5, th * 9.5, th * 11.2, th * 11.2, th * 7.8, th * 18.0];
     const totalW = colWidths.reduce((a, b) => a + b, 0);
 
     dxfText("COORD_TABLE", tblX, tblY + th * 1.8, th * 1.1, `PROJECT: ${proj ? proj.name : "GeoSnap"}`);
     dxfText("COORD_TABLE", tblX, tblY + th * 0.45, th * 0.8, `COORDINATE LIST (JPR ZONE ${zObj.roman} / X:North, Y:East [m])`);
 
-    const headers = ["No.", "X (North) [m]", "Y (East) [m]", "Z (DEM) [m]", "Status / Memo"];
+    const headers = ["No.", "Group", "Type", "X (North) [m]", "Y (East) [m]", "Z (DEM) [m]", "Status / Memo"];
     const tableRows = [
       headers,
-      ...pts.map(({ rec }) => [
+      ...pts.map(({ rec, grp }) => [
         rec.pointId,
+        grp.name,
+        rec.pointType === "single" ? (rec.singleTag || "独立点") : "外周点",
         rec.planeX != null ? rec.planeX.toFixed(3) : "-",
         rec.planeY != null ? rec.planeY.toFixed(3) : "-",
         rec.elev != null ? rec.elev.toFixed(2) : "-",
@@ -1918,7 +2276,7 @@
       let curX = tblX;
       rowCells.forEach((cellVal, cIdx) => {
         dxfLine("COORD_TABLE", curX, yTop, curX, yBot);
-        dxfText("COORD_TABLE", curX + th * 0.4, yBot + th * 0.45, th * 0.82, cellVal);
+        dxfText("COORD_TABLE", curX + th * 0.4, yBot + th * 0.45, th * 0.80, cellVal);
         curX += colWidths[cIdx];
       });
       dxfLine("COORD_TABLE", tblX + totalW, yTop, tblX + totalW, yBot);
@@ -1929,39 +2287,213 @@
     return out.join("\r\n");
   }
 
-  // CSV生成
+  // 2. Google Earth KML生成
+  function buildKmlText() {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    const zObj = JPR_ZONES.find(z => z.id === Number(proj ? proj.zoneId : 6)) || JPR_ZONES[5];
+
+    const xmlEsc = (s) => String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+
+    const lines = [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<kml xmlns="http://www.opengis.net/kml/2.2">`,
+      `<Document>`,
+      `  <name>${xmlEsc(proj ? proj.name : "GeoSnap Survey")}</name>`,
+      `  <Style id="stylePerimLine"><LineStyle><color>ff0677d9</color><width>3</width></LineStyle></Style>`,
+      `  <Style id="stylePerimPt"><IconStyle><color>ff2626dc</color><scale>1.0</scale></IconStyle></Style>`,
+      `  <Style id="styleSinglePt"><IconStyle><color>ff88940d</color><scale>1.0</scale></IconStyle></Style>`
+    ];
+
+    groups.forEach(grp => {
+      const grpRecs = state.records.filter(r => r.groupId === grp.id && r.lat != null && r.lon != null);
+      if (grpRecs.length === 0) return;
+
+      lines.push(`  <Folder>`);
+      lines.push(`    <name>${xmlEsc(grp.name)}</name>`);
+
+      const perimRecs = grpRecs.filter(r => r.pointType !== "single");
+      if (perimRecs.length >= 2) {
+        const ringCoords = perimRecs.map(r => `${r.lon.toFixed(7)},${r.lat.toFixed(7)},${(r.elev || 0).toFixed(2)}`);
+        if (perimRecs.length >= 3) {
+          ringCoords.push(ringCoords[0]);
+        }
+        lines.push(`    <Placemark>`);
+        lines.push(`      <name>${xmlEsc(grp.name)} 外周ライン</name>`);
+        lines.push(`      <styleUrl>#stylePerimLine</styleUrl>`);
+        lines.push(`      <LineString>`);
+        lines.push(`        <tessellate>1</tessellate>`);
+        lines.push(`        <coordinates>${ringCoords.join(" ")}</coordinates>`);
+        lines.push(`      </LineString>`);
+        lines.push(`    </Placemark>`);
+      }
+
+      grpRecs.forEach(r => {
+        const isSingle = r.pointType === "single";
+        const tagPart = isSingle ? ` [${r.singleTag || "独立点"}]` : "";
+        const title = `${r.pointId}${tagPart}${r.memo ? ` ${r.memo}` : ""}`;
+        const descLines = [
+          `グループ: ${grp.name}`,
+          `種別: ${isSingle ? `独立点 (${r.singleTag || "その他"})` : "外周点"}`,
+          `座標系: 第${zObj.roman}系`,
+          `平面座標: X=${r.planeX != null ? r.planeX.toFixed(3) : "-"}m, Y=${r.planeY != null ? r.planeY.toFixed(3) : "-"}m`,
+          `地盤標高: ${r.elev != null ? r.elev.toFixed(2) + "m" : "未取得"} (${r.elevSource || "-"})`,
+          `水平距離: ${r.horizOffset != null ? r.horizOffset.toFixed(2) + "m" : "-"} [${r.statusLabel || ""}]`,
+          r.memo ? `メモ: ${r.memo}` : ""
+        ].filter(Boolean).join("\n");
+
+        lines.push(`    <Placemark>`);
+        lines.push(`      <name>${xmlEsc(title)}</name>`);
+        lines.push(`      <description>${xmlEsc(descLines)}</description>`);
+        lines.push(`      <styleUrl>${isSingle ? "#styleSinglePt" : "#stylePerimPt"}</styleUrl>`);
+        lines.push(`      <Point>`);
+        lines.push(`        <coordinates>${r.lon.toFixed(7)},${r.lat.toFixed(7)},${(r.elev || 0).toFixed(2)}</coordinates>`);
+        lines.push(`      </Point>`);
+        lines.push(`    </Placemark>`);
+      });
+
+      lines.push(`  </Folder>`);
+    });
+
+    lines.push(`</Document>`);
+    lines.push(`</kml>`);
+    return lines.join("\r\n");
+  }
+
+  // 3. Blender OBJ生成
+  function buildObjText(useOriginOffset = true) {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    const zObj = JPR_ZONES.find(z => z.id === Number(proj ? proj.zoneId : 6)) || JPR_ZONES[5];
+    const valid = state.records.filter(r => r.planeX != null && r.planeY != null);
+
+    let originX = 0;
+    let originY = 0;
+    let originZ = 0;
+    if (useOriginOffset && valid.length > 0) {
+      originX = valid[0].planeY;
+      originY = valid[0].planeX;
+      originZ = valid[0].elev != null ? Number(valid[0].elev) : 0;
+    }
+
+    const out = [
+      `# GeoSnap Survey OBJ Export (1 unit = 1 meter)`,
+      `# Project: ${proj ? proj.name : "GeoSnap"}`,
+      `# Coordinate System: JPR Zone ${zObj.roman} (Blender Axis: X=East, Y=North, Z=Elevation)`,
+      `# Origin Mode: ${useOriginOffset ? "Local Offset (First Point = 0,0,0)" : "World Plane Coordinates"}`,
+      `# Offset Applied (East_X, North_Y, Elev_Z): ${originX.toFixed(4)}, ${originY.toFixed(4)}, ${originZ.toFixed(4)}`,
+      ``
+    ];
+
+    let vCursor = 1;
+
+    groups.forEach((grp, gIdx) => {
+      const layerSlug = grp.dxfLayer || makeDxfLayerName(grp.name, gIdx + 1);
+      const grpPts = valid.filter(r => r.groupId === grp.id);
+      if (grpPts.length === 0) return;
+
+      const perimPts = grpPts.filter(r => r.pointType !== "single");
+      const singlePts = grpPts.filter(r => r.pointType === "single");
+
+      if (perimPts.length > 0) {
+        out.push(`o ${layerSlug}_PERIMETER`);
+        const startIdx = vCursor;
+        perimPts.forEach(r => {
+          const vx = (r.planeY - originX).toFixed(4);
+          const vy = (r.planeX - originY).toFixed(4);
+          const vz = ((r.elev != null ? Number(r.elev) : 0) - originZ).toFixed(4);
+          out.push(`# ${r.pointId} ${r.memo || ""}`.trim());
+          out.push(`v ${vx} ${vy} ${vz}`);
+          vCursor += 1;
+        });
+
+        if (perimPts.length >= 2) {
+          const edgeIndices = [];
+          for (let i = 0; i < perimPts.length; i++) edgeIndices.push(startIdx + i);
+          if (perimPts.length >= 3) edgeIndices.push(startIdx);
+          out.push(`l ${edgeIndices.join(" ")}`);
+        }
+        if (perimPts.length >= 3) {
+          const faceIndices = [];
+          for (let i = 0; i < perimPts.length; i++) faceIndices.push(startIdx + i);
+          out.push(`f ${faceIndices.join(" ")}`);
+        }
+        out.push(``);
+      }
+
+      if (singlePts.length > 0) {
+        out.push(`o ${layerSlug}_SINGLE_POINTS`);
+        const arm = 0.15;
+        singlePts.forEach(r => {
+          const cx = r.planeY - originX;
+          const cy = r.planeX - originY;
+          const cz = (r.elev != null ? Number(r.elev) : 0) - originZ;
+          out.push(`# ${r.pointId} [${r.singleTag || "独立点"}] ${r.memo || ""}`.trim());
+          const i0 = vCursor;
+          out.push(`v ${(cx - arm).toFixed(4)} ${cy.toFixed(4)} ${cz.toFixed(4)}`);
+          out.push(`v ${(cx + arm).toFixed(4)} ${cy.toFixed(4)} ${cz.toFixed(4)}`);
+          out.push(`v ${cx.toFixed(4)} ${(cy - arm).toFixed(4)} ${cz.toFixed(4)}`);
+          out.push(`v ${cx.toFixed(4)} ${(cy + arm).toFixed(4)} ${cz.toFixed(4)}`);
+          out.push(`v ${cx.toFixed(4)} ${cy.toFixed(4)} ${cz.toFixed(4)}`);
+          out.push(`v ${cx.toFixed(4)} ${cy.toFixed(4)} ${(cz + arm * 2).toFixed(4)}`);
+          out.push(`l ${i0} ${i0 + 1}`);
+          out.push(`l ${i0 + 2} ${i0 + 3}`);
+          out.push(`l ${i0 + 4} ${i0 + 5}`);
+          vCursor += 6;
+        });
+        out.push(``);
+      }
+    });
+
+    return out.join("\r\n");
+  }
+
+  // 4. CSV生成
   function buildCsvText() {
     const proj = getCurrentProject();
     const zObj = JPR_ZONES.find(z => z.id === Number(proj ? proj.zoneId : 6)) || JPR_ZONES[5];
     const headers = [
-      "プロジェクト名", "座標系", "測点ID", "測点メモ", "撮影日時",
+      "プロジェクト名", "座標系", "グループ名", "DXFレイヤ", "測点ID", "記録種別", "独立点タグ", "測点メモ", "撮影日時",
       "平面直角X_北(m)", "平面直角Y_東(m)", "ターゲット緯度", "ターゲット経度",
       "地盤標高(m)", "標高ソース", "構え高さ(m)", "カメラ傾き角(deg)", "方位角(deg)",
       "ターゲット水平距離(m)", "距離判定", "立ち位置緯度", "立ち位置経度", "GPS精度(m)", "写真ファイル名"
     ];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = state.records.map(r => [
-      proj ? proj.name : "",
-      `第${zObj.roman}系`,
-      r.pointId,
-      r.memo,
-      r.dateTime,
-      r.planeX != null ? r.planeX.toFixed(3) : "",
-      r.planeY != null ? r.planeY.toFixed(3) : "",
-      r.lat != null ? r.lat.toFixed(6) : "",
-      r.lon != null ? r.lon.toFixed(6) : "",
-      r.elev != null ? Number(r.elev).toFixed(2) : "",
-      r.elevSource || "",
-      r.baseHeight != null ? Number(r.baseHeight).toFixed(2) : "1.20",
-      r.tiltTotal != null ? Number(r.tiltTotal).toFixed(1) : "",
-      r.azimuth != null ? Number(r.azimuth).toFixed(1) : "",
-      r.horizOffset != null ? Number(r.horizOffset).toFixed(2) : "",
-      r.statusLabel || (r.overLimit ? "2.0m超過(参考値)" : (r.warn1m ? "1.0m超過(注意)" : "1.0m未満(良好)")),
-      r.deviceLat != null ? r.deviceLat.toFixed(6) : "",
-      r.deviceLon != null ? r.deviceLon.toFixed(6) : "",
-      r.acc != null ? Math.round(r.acc) : "",
-      r.fileName || ""
-    ].map(esc).join(","));
+    const rows = state.records.map(r => {
+      const grp = getGroupById(r.groupId);
+      const isSingle = r.pointType === "single";
+      return [
+        proj ? proj.name : "",
+        `第${zObj.roman}系`,
+        grp.name,
+        grp.dxfLayer || "",
+        r.pointId,
+        isSingle ? "独立点" : "外周点",
+        isSingle ? (r.singleTag || "") : "",
+        r.memo,
+        r.dateTime,
+        r.planeX != null ? r.planeX.toFixed(3) : "",
+        r.planeY != null ? r.planeY.toFixed(3) : "",
+        r.lat != null ? r.lat.toFixed(6) : "",
+        r.lon != null ? r.lon.toFixed(6) : "",
+        r.elev != null ? Number(r.elev).toFixed(2) : "",
+        r.elevSource || "",
+        r.baseHeight != null ? Number(r.baseHeight).toFixed(2) : "1.20",
+        r.tiltTotal != null ? Number(r.tiltTotal).toFixed(1) : "",
+        r.azimuth != null ? Number(r.azimuth).toFixed(1) : "",
+        r.horizOffset != null ? Number(r.horizOffset).toFixed(2) : "",
+        r.statusLabel || (r.overLimit ? "2.0m超過(参考値)" : (r.warn1m ? "1.0m超過(注意)" : "1.0m未満(良好)")),
+        r.deviceLat != null ? r.deviceLat.toFixed(6) : "",
+        r.deviceLon != null ? r.deviceLon.toFixed(6) : "",
+        r.acc != null ? Math.round(r.acc) : "",
+        r.fileName || ""
+      ].map(esc).join(",");
+    });
     return "\uFEFF" + [headers.map(esc).join(","), ...rows].join("\r\n");
   }
 
@@ -1981,18 +2513,42 @@
     if (valid.length === 0) return showToast("出力できる座標データがありません");
     const proj = getCurrentProject();
     const safeProjName = (proj ? proj.name : "GeoSnap").replace(/[\\/:*?"<>|]/g, "_");
-    const dxf = buildDxfText();
-    const blob = new Blob([dxf], { type: "application/dxf" });
+    const blob = new Blob([buildDxfText()], { type: "application/dxf" });
     triggerDownload(blob, `${safeProjName}_${formatFileStamp(Date.now())}.dxf`);
-    showToast("DXF図面（方位・スケール・座標リスト付）を出力しました");
+    showToast("DXF図面（グループ別レイヤ・方位・スケール・座標リスト付）を出力しました");
+  }
+
+  function exportKml() {
+    const valid = state.records.filter(r => r.lat != null && r.lon != null);
+    if (valid.length === 0) return showToast("出力できる位置データがありません");
+    const proj = getCurrentProject();
+    const safeProjName = (proj ? proj.name : "GeoSnap").replace(/[\\/:*?"<>|]/g, "_");
+    const blob = new Blob([buildKmlText()], { type: "application/vnd.google-earth.kml+xml;charset=utf-8;" });
+    triggerDownload(blob, `${safeProjName}_${formatFileStamp(Date.now())}.kml`);
+    showToast("Google Earth用 KMLファイルを出力しました");
+  }
+
+  function openObjExportModal() {
+    const valid = state.records.filter(r => r.planeX != null && r.planeY != null);
+    if (valid.length === 0) return showToast("出力できる座標データがありません");
+    el.objExportModal.classList.add("open");
+  }
+
+  function executeObjExport(useOriginOffset) {
+    el.objExportModal.classList.remove("open");
+    const proj = getCurrentProject();
+    const safeProjName = (proj ? proj.name : "GeoSnap").replace(/[\\/:*?"<>|]/g, "_");
+    const suffix = useOriginOffset ? "local" : "world";
+    const blob = new Blob([buildObjText(useOriginOffset)], { type: "text/plain;charset=utf-8;" });
+    triggerDownload(blob, `${safeProjName}_${suffix}_${formatFileStamp(Date.now())}.obj`);
+    showToast(`Blender用 OBJ（${useOriginOffset ? "基準原点配置" : "実座標"}）を出力しました`);
   }
 
   function exportCsv() {
     if (state.records.length === 0) return showToast("出力するデータがありません");
     const proj = getCurrentProject();
     const safeProjName = (proj ? proj.name : "GeoSnap").replace(/[\\/:*?"<>|]/g, "_");
-    const csv = buildCsvText();
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([buildCsvText()], { type: "text/csv;charset=utf-8;" });
     triggerDownload(blob, `${safeProjName}_${formatFileStamp(Date.now())}.csv`);
     showToast("CSVをダウンロードしました");
   }
@@ -2000,11 +2556,14 @@
   async function exportZip() {
     if (state.records.length === 0) return showToast("出力するデータがありません");
     if (typeof JSZip === "undefined") return showToast("ZIPライブラリ未読込です");
-    showToast("ZIPファイル（DXF・CSV・写真）を作成中...");
+    showToast("ZIPファイル（DXF・KML・OBJ・CSV・写真）を作成中...");
     const proj = getCurrentProject();
     const safeProjName = (proj ? proj.name : "GeoSnap").replace(/[\\/:*?"<>|]/g, "_");
     const zip = new JSZip();
     zip.file("site_plan.dxf", buildDxfText());
+    zip.file("site_model.kml", buildKmlText());
+    zip.file("site_model_local_origin.obj", buildObjText(true));
+    zip.file("site_model_world_coord.obj", buildObjText(false));
     zip.file("survey_data.csv", buildCsvText());
     const imgFolder = zip.folder("photos");
     state.records.forEach(r => {
@@ -2018,7 +2577,7 @@
     showToast("ZIP一括ダウンロードが完了しました");
   }
 
-  // 設定・プロジェクト管理モーダル操作
+  // 設定・プロジェクト・グループ管理モーダル操作
   function renderProjectListInModal() {
     el.projectListBox.innerHTML = state.projects.map(p => {
       const isCur = p.id === state.currentProjectId;
@@ -2034,10 +2593,27 @@
     }).join("");
   }
 
+  function renderGroupListInModal() {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    el.groupListBox.innerHTML = groups.map(g => `
+      <div class="proj-row">
+        <span style="font-size:13px; font-weight:800; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          ${escapeHtml(g.name)} <span style="color:var(--muted); font-weight:600; font-size:11px;">(${escapeHtml(g.dxfLayer)})</span>
+        </span>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="btn-mini" onclick="window._renameGrp('${g.id}')">名称変更</button>
+          ${!g.builtin ? `<button type="button" class="btn-mini" style="color:var(--danger);" onclick="window._delGrp('${g.id}')">削除</button>` : ""}
+        </div>
+      </div>
+    `).join("");
+  }
+
   function openSettingsModal() {
     const proj = getCurrentProject();
     if (!proj) return;
     renderProjectListInModal();
+    renderGroupListInModal();
     el.renameProjectInput.value = proj.name;
     el.settingsHeightInput.value = Number(proj.baseHeight).toFixed(2);
     el.settingsZoneSelect.value = String(proj.zoneId || 6);
@@ -2071,9 +2647,56 @@
     showToast("プロジェクトを削除しました");
   };
 
+  window._renameGrp = (gid) => {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    const target = groups.find(g => g.id === gid);
+    if (!target) return;
+    const nextName = prompt("新しいグループ名を入力してください", target.name);
+    if (!nextName || !nextName.trim()) return;
+    target.name = nextName.trim();
+    if (!target.builtin) {
+      const idx = groups.indexOf(target);
+      target.dxfLayer = makeDxfLayerName(target.name, idx + 1);
+    }
+    saveProjectsMeta();
+    renderGroupListInModal();
+    renderClassifyControls();
+    renderList();
+    showToast(`グループ名を「${target.name}」に変更しました`);
+  };
+
+  window._delGrp = async (gid) => {
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    const target = groups.find(g => g.id === gid);
+    if (!target || target.builtin) return;
+    if (!confirm(`グループ「${target.name}」を削除しますか？（所属していた測点は「敷地」グループへ移動します）`)) return;
+    proj.groups = groups.filter(g => g.id !== gid);
+    state.records.forEach(r => {
+      if (r.groupId === gid) r.groupId = proj.groups[0].id;
+    });
+    if (state.activeGroupId === gid) state.activeGroupId = proj.groups[0].id;
+    saveProjectsMeta();
+    await dbSaveProjectRecords(proj.id, state.records);
+    renderGroupListInModal();
+    renderClassifyControls();
+    renderList();
+    showToast("グループを削除しました");
+  };
+
   // 途中測点の追加モーダル
   function openAddPointModal() {
-    const opts = [`<option value="${state.records.length}">末尾に追加（P${state.records.length + 1} として追加）</option>`];
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    el.addPointGroupSelect.innerHTML = groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)} (${escapeHtml(g.dxfLayer)})</option>`).join("");
+    el.addPointGroupSelect.value = state.activeGroupId;
+
+    el.addPointTypeSelect.value = state.activePointType;
+    el.addPointSingleTagSelect.value = state.activeSingleTag;
+    el.addPointSingleTagGroup.style.display = state.activePointType === "single" ? "flex" : "none";
+
+    const opts = [`<option value="${state.records.length}">末尾に追加</option>`];
     state.records.forEach((r, idx) => {
       opts.push(`<option value="${idx}">${r.pointId}${r.memo ? ` (${escapeHtml(r.memo)})` : ""} の前に挿入</option>`);
     });
@@ -2084,10 +2707,12 @@
 
   async function confirmAddPoint() {
     const insertIdx = parseInt(el.insertPosSelect.value, 10);
+    const pointType = el.addPointTypeSelect.value === "single" ? "single" : "perimeter";
+    const singleTag = pointType === "single" ? el.addPointSingleTagSelect.value : "";
+    const groupId = el.addPointGroupSelect.value || state.activeGroupId;
     const memo = el.addPointMemoInput.value.trim();
     const proj = getCurrentProject();
 
-    // 挿入座標の決定（前後測点の中間、または現在位置、または地図中心）
     let lat = state.targetLat ?? state.deviceLat;
     let lon = state.targetLon ?? state.deviceLon;
 
@@ -2122,8 +2747,11 @@
     const newRec = {
       id: `${now}_manual`,
       seqNo: 0,
-      pointId: "P0",
-      memo: memo || "手動追加点",
+      pointId: pointType === "single" ? "S0" : "P0",
+      pointType,
+      singleTag,
+      groupId,
+      memo: memo || (pointType === "single" ? singleTag : "手動追加点"),
       createdAt: now,
       dateTime: formatDateTime(now),
       lat,
@@ -2152,6 +2780,7 @@
     renumberAndRecalcRecords();
     if (proj) await dbSaveProjectRecords(proj.id, state.records);
     el.addPointModal.classList.remove("open");
+    renderClassifyControls();
     renderList();
     renderMapAll();
     showToast(`${newRec.pointId} を追加しました（「地図」からピン位置を微調整できます）`);
@@ -2174,6 +2803,15 @@
   // イベント登録
   document.querySelectorAll(".nav-btn").forEach(btn => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  el.btnModePerim.addEventListener("click", () => {
+    state.activePointType = "perimeter";
+    renderClassifyControls();
+  });
+  el.btnModeSingle.addEventListener("click", () => {
+    state.activePointType = "single";
+    renderClassifyControls();
   });
 
   el.btnSensor.addEventListener("click", enableOrientationSensor);
@@ -2216,6 +2854,11 @@
     el.btnStampToggle.classList.toggle("active-toggle", state.burnStamp);
   });
 
+  el.btnClearMemo.addEventListener("click", () => {
+    el.inputMemo.value = "";
+    el.inputMemo.focus();
+  });
+
   el.btnCapture.addEventListener("click", () => capturePoint(false));
   el.btnForceCapture.addEventListener("click", () => {
     if (!confirm("立ち位置から2.0m以上離れているため測定誤差が大きくなります。「2.0m超過（参考値）」として記録しますか？")) {
@@ -2226,31 +2869,41 @@
 
   el.btnCenterMe.addEventListener("click", () => {
     if (state.map && state.deviceLat != null && state.deviceLon != null) {
-      state.map.setView([state.deviceLat, state.deviceLon], 19);
+      state.map.setView([state.deviceLat, state.deviceLon], MAP_FOCUS_ZOOM);
     } else {
       showToast("現在地GPSを待機中です");
     }
   });
 
   el.btnAddPoint.addEventListener("click", openAddPointModal);
+  el.addPointTypeSelect.addEventListener("change", () => {
+    el.addPointSingleTagGroup.style.display = el.addPointTypeSelect.value === "single" ? "flex" : "none";
+  });
   el.btnConfirmAddPoint.addEventListener("click", confirmAddPoint);
   el.btnCancelAddPoint.addEventListener("click", () => el.addPointModal.classList.remove("open"));
 
   el.btnExportDxf.addEventListener("click", exportDxf);
+  el.btnExportKml.addEventListener("click", exportKml);
+  el.btnExportObj.addEventListener("click", openObjExportModal);
+  el.btnObjOffset.addEventListener("click", () => executeObjExport(true));
+  el.btnObjWorld.addEventListener("click", () => executeObjExport(false));
+  el.btnObjCancel.addEventListener("click", () => el.objExportModal.classList.remove("open"));
   el.btnExportCsv.addEventListener("click", exportCsv);
   el.btnExportZip.addEventListener("click", exportZip);
+
   el.btnClearAll.addEventListener("click", async () => {
     if (state.records.length === 0) return;
     if (!confirm("現在のプロジェクトの測点記録をすべて削除しますか？（元に戻せません）")) return;
     state.records = [];
     const proj = getCurrentProject();
     if (proj) await dbSaveProjectRecords(proj.id, state.records);
+    renderClassifyControls();
     renderList();
     renderMapAll();
     showToast("全測点を削除しました");
   });
 
-  // プロジェクト・設定モーダルのイベント
+  // プロジェクト・グループ・設定モーダルのイベント
   el.btnProjectBadge.addEventListener("click", openSettingsModal);
   el.btnOpenSettings.addEventListener("click", openSettingsModal);
   el.heightStatusBadge.addEventListener("click", openSettingsModal);
@@ -2297,6 +2950,7 @@
       name,
       baseHeight: cur ? cur.baseHeight : 1.20,
       zoneId: cur ? cur.zoneId : 6,
+      groups: DEFAULT_GROUPS.map(g => ({ ...g })),
       createdAt: Date.now()
     };
     state.projects.unshift(newProj);
@@ -2319,6 +2973,26 @@
       renderProjectListInModal();
       showToast("プロジェクト名を変更しました");
     }
+  });
+
+  el.btnAddGroup.addEventListener("click", () => {
+    const gName = el.newGroupNameInput.value.trim();
+    if (!gName) return showToast("追加するグループ名を入力してください");
+    const proj = getCurrentProject();
+    const groups = ensureProjectGroups(proj);
+    const newGrp = {
+      id: `grp_${Date.now()}`,
+      name: gName,
+      dxfLayer: makeDxfLayerName(gName, groups.length + 1),
+      builtin: false
+    };
+    groups.push(newGrp);
+    state.activeGroupId = newGrp.id;
+    saveProjectsMeta();
+    el.newGroupNameInput.value = "";
+    renderGroupListInModal();
+    renderClassifyControls();
+    showToast(`グループ「${gName}」を追加しました`);
   });
 
   el.btnSaveSettings.addEventListener("click", async () => {
